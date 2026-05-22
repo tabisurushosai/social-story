@@ -1,6 +1,7 @@
 import {
   createInitialAppState,
   createReaderView,
+  isParentPinMatch,
   reduceAppState,
   type AppAction,
   type AppState,
@@ -117,6 +118,11 @@ function render(): void {
         margin-top: 10px;
       }
 
+      .pin-form {
+        display: grid;
+        gap: 6px;
+      }
+
       .page-editor {
         display: grid;
         gap: 8px;
@@ -154,6 +160,7 @@ function render(): void {
       }
 
       .story-input,
+      .pin-input,
       .page-input {
         min-width: 0;
         border: 1px solid #aab7bf;
@@ -258,6 +265,24 @@ function render(): void {
           保護者
         </button>
       </nav>
+      ${
+        view.isChildMode
+          ? ""
+          : `<form class="pin-form" data-form="update-pin" aria-label="保護者PIN変更">
+              <div class="story-form-row">
+                <input
+                  class="pin-input"
+                  name="pin"
+                  type="password"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="新しいPIN"
+                  aria-label="新しい保護者PIN"
+                >
+                <button type="submit" class="form-button">PIN保存</button>
+              </div>
+            </form>`
+      }
       <section aria-labelledby="story-list-title">
         <h2 class="section-title" id="story-list-title">ストーリー一覧</h2>
         <div class="story-list">
@@ -319,7 +344,26 @@ function render(): void {
         return;
       }
 
-      dispatch({ type: "set-mode", mode });
+      if (mode === "child") {
+        dispatch({ type: "set-child-mode" });
+        return;
+      }
+
+      if (appState.mode === "parent") {
+        return;
+      }
+
+      const pin = window.prompt("保護者PINを入力してください（初期: 1234）");
+      if (pin === null) {
+        return;
+      }
+
+      if (!isParentPinMatch(appState, pin)) {
+        window.alert("PINが違います");
+        return;
+      }
+
+      dispatch({ type: "enter-parent-mode", pin });
     });
   });
 
@@ -377,6 +421,13 @@ function render(): void {
       storyId: selectedStoryId,
       title: String(formData.get("title") ?? ""),
     });
+  });
+
+  app.querySelector<HTMLFormElement>('[data-form="update-pin"]')?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const formData = new FormData(form);
+    dispatch({ type: "update-parent-pin", pin: String(formData.get("pin") ?? "") });
   });
 
   app.querySelector<HTMLFormElement>('[data-form="add-page"]')?.addEventListener("submit", (event) => {

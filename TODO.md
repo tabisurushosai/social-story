@@ -5,7 +5,7 @@
 - [x] T003: ストーリー内ページ(絵文字+短文)のCRUD+並べ替え
 - [x] T004: 子供モードでページめくり(前へ/次へ)閲覧
 - [x] T005: プリセット(よくある場面の物語)を内蔵し初回から使える状態に
-- [ ] T006: 保護者/子供モード切替を簡易PIN(storage.local)で実装
+- [x] T006: 保護者/子供モード切替を簡易PIN(storage.local)で実装
 - [ ] T007: 起動時に storage.local から全状態を復元
 - [ ] T008: _locales ja/en を chrome.i18n で全UIに適用
 - [ ] T009: Premiumゲート(7日トライアル + Stripe Checkout URL)。無料はストーリー2つ、Premiumで無制限+ページ数増+絵文字差し替え

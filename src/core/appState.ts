@@ -17,12 +17,15 @@ export interface AppState {
   stories: SocialStory[];
   readerState: ReaderState;
   mode: AppMode;
+  parentPin: string;
 }
 
 export type AppMode = "child" | "parent";
 
 export type AppAction =
-  | { type: "set-mode"; mode: AppMode }
+  | { type: "set-child-mode" }
+  | { type: "enter-parent-mode"; pin: string }
+  | { type: "update-parent-pin"; pin: string }
   | { type: "select-story"; storyId: string }
   | { type: "select-page"; pageIndex: number }
   | { type: "previous-page" }
@@ -47,20 +50,37 @@ export interface ReaderView {
   canGoNext: boolean;
 }
 
+export const DEFAULT_PARENT_PIN = "1234";
+
 export function createInitialAppState(stories: SocialStory[] = createPresetStories()): AppState {
   return {
     stories,
     readerState: createReaderState(stories),
     mode: "child",
+    parentPin: DEFAULT_PARENT_PIN,
   };
 }
 
 export function reduceAppState(state: AppState, action: AppAction): AppState {
   switch (action.type) {
-    case "set-mode":
+    case "set-child-mode":
       return {
         ...state,
-        mode: action.mode,
+        mode: "child",
+      };
+    case "enter-parent-mode":
+      if (!isParentPinMatch(state, action.pin)) {
+        return state;
+      }
+
+      return {
+        ...state,
+        mode: "parent",
+      };
+    case "update-parent-pin":
+      return {
+        ...state,
+        parentPin: normalizeParentPin(action.pin),
       };
     case "select-story":
       return {
@@ -93,6 +113,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         stories,
         readerState: selectStory(state.readerState, story.id),
         mode: state.mode,
+        parentPin: state.parentPin,
       };
     }
     case "update-story-title": {
@@ -117,6 +138,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         stories,
         readerState,
         mode: state.mode,
+        parentPin: state.parentPin,
       });
     }
     case "add-page": {
@@ -138,6 +160,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
             ? { ...state.readerState, pageIndex: story.pages.length }
             : state.readerState,
         mode: state.mode,
+        parentPin: state.parentPin,
       });
     }
     case "update-page": {
@@ -190,6 +213,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         stories,
         readerState,
         mode: state.mode,
+        parentPin: state.parentPin,
       });
     }
     case "move-page": {
@@ -224,6 +248,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         stories,
         readerState,
         mode: state.mode,
+        parentPin: state.parentPin,
       });
     }
   }
@@ -257,10 +282,12 @@ export function normalizeAppState(value: AppState | null): AppState {
       stories: [],
       readerState: createReaderState([]),
       mode: normalizeAppMode(value.mode),
+      parentPin: normalizeParentPin(value.parentPin),
     };
   }
 
   const mode = normalizeAppMode(value.mode);
+  const parentPin = normalizeParentPin(value.parentPin);
 
   const selectedStoryExists = value.stories.some((story) => story.id === value.readerState.selectedStoryId);
   if (!selectedStoryExists) {
@@ -268,6 +295,7 @@ export function normalizeAppState(value: AppState | null): AppState {
       stories: value.stories,
       readerState: createReaderState(value.stories),
       mode,
+      parentPin,
     };
   }
 
@@ -277,6 +305,7 @@ export function normalizeAppState(value: AppState | null): AppState {
   return {
     stories: value.stories,
     mode,
+    parentPin,
     readerState: {
       selectedStoryId: value.readerState.selectedStoryId,
       pageIndex: Math.min(Math.max(0, value.readerState.pageIndex), lastPageIndex),
@@ -345,6 +374,19 @@ function normalizeStoryTitle(title: string): string {
 
 function normalizeAppMode(mode: unknown): AppMode {
   return mode === "parent" ? "parent" : "child";
+}
+
+export function isParentPinMatch(state: AppState, pin: string): boolean {
+  return normalizeParentPin(pin) === state.parentPin;
+}
+
+export function normalizeParentPin(pin: unknown): string {
+  if (typeof pin !== "string") {
+    return DEFAULT_PARENT_PIN;
+  }
+
+  const normalizedPin = pin.trim();
+  return normalizedPin.length > 0 ? normalizedPin : DEFAULT_PARENT_PIN;
 }
 
 function normalizePageEmoji(emoji: string): string {
