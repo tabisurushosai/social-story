@@ -16,9 +16,13 @@ import {
 export interface AppState {
   stories: SocialStory[];
   readerState: ReaderState;
+  mode: AppMode;
 }
 
+export type AppMode = "child" | "parent";
+
 export type AppAction =
+  | { type: "set-mode"; mode: AppMode }
   | { type: "select-story"; storyId: string }
   | { type: "select-page"; pageIndex: number }
   | { type: "previous-page" }
@@ -35,6 +39,8 @@ export interface ReaderView {
   stories: SocialStory[];
   selectedStory: SocialStory | null;
   currentPage: StoryPage | null;
+  mode: AppMode;
+  isChildMode: boolean;
   pageCount: number;
   pageLabel: string;
   canGoPrevious: boolean;
@@ -45,11 +51,17 @@ export function createInitialAppState(stories: SocialStory[] = starterStories): 
   return {
     stories,
     readerState: createReaderState(stories),
+    mode: "child",
   };
 }
 
 export function reduceAppState(state: AppState, action: AppAction): AppState {
   switch (action.type) {
+    case "set-mode":
+      return {
+        ...state,
+        mode: action.mode,
+      };
     case "select-story":
       return {
         ...state,
@@ -80,6 +92,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       return {
         stories,
         readerState: selectStory(state.readerState, story.id),
+        mode: state.mode,
       };
     }
     case "update-story-title": {
@@ -103,6 +116,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       return normalizeAppState({
         stories,
         readerState,
+        mode: state.mode,
       });
     }
     case "add-page": {
@@ -123,6 +137,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
           state.readerState.selectedStoryId === action.storyId
             ? { ...state.readerState, pageIndex: story.pages.length }
             : state.readerState,
+        mode: state.mode,
       });
     }
     case "update-page": {
@@ -174,6 +189,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       return normalizeAppState({
         stories,
         readerState,
+        mode: state.mode,
       });
     }
     case "move-page": {
@@ -207,6 +223,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       return normalizeAppState({
         stories,
         readerState,
+        mode: state.mode,
       });
     }
   }
@@ -221,6 +238,8 @@ export function createReaderView(state: AppState): ReaderView {
     stories: state.stories,
     selectedStory,
     currentPage,
+    mode: state.mode,
+    isChildMode: state.mode === "child",
     pageCount,
     pageLabel: pageCount === 0 ? "0 / 0" : `${state.readerState.pageIndex + 1} / ${pageCount}`,
     canGoPrevious: canGoPrevious(state.readerState),
@@ -237,14 +256,18 @@ export function normalizeAppState(value: AppState | null): AppState {
     return {
       stories: [],
       readerState: createReaderState([]),
+      mode: normalizeAppMode(value.mode),
     };
   }
+
+  const mode = normalizeAppMode(value.mode);
 
   const selectedStoryExists = value.stories.some((story) => story.id === value.readerState.selectedStoryId);
   if (!selectedStoryExists) {
     return {
       stories: value.stories,
       readerState: createReaderState(value.stories),
+      mode,
     };
   }
 
@@ -253,6 +276,7 @@ export function normalizeAppState(value: AppState | null): AppState {
 
   return {
     stories: value.stories,
+    mode,
     readerState: {
       selectedStoryId: value.readerState.selectedStoryId,
       pageIndex: Math.min(Math.max(0, value.readerState.pageIndex), lastPageIndex),
@@ -317,6 +341,10 @@ function updateStory(stories: SocialStory[], storyId: string, updatedStory: Soci
 function normalizeStoryTitle(title: string): string {
   const trimmedTitle = title.trim();
   return trimmedTitle.length > 0 ? trimmedTitle : "あたらしいストーリー";
+}
+
+function normalizeAppMode(mode: unknown): AppMode {
+  return mode === "parent" ? "parent" : "child";
 }
 
 function normalizePageEmoji(emoji: string): string {

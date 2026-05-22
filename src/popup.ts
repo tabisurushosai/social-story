@@ -39,6 +39,28 @@ function render(): void {
         gap: 12px;
       }
 
+      .mode-switch {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .mode-button {
+        border: 1px solid #aab7bf;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #182026;
+        cursor: pointer;
+        font: inherit;
+        padding: 8px;
+      }
+
+      .mode-button[aria-pressed="true"] {
+        border-color: #2f6f73;
+        background: #e8f4f2;
+        font-weight: 700;
+      }
+
       .section-title {
         margin: 0 0 6px;
         font-size: 13px;
@@ -147,6 +169,12 @@ function render(): void {
         padding: 12px;
       }
 
+      .reader.child-reader {
+        display: grid;
+        gap: 10px;
+        min-height: 220px;
+      }
+
       .story-title {
         margin: 0 0 10px;
         font-size: 16px;
@@ -159,12 +187,21 @@ function render(): void {
         font-size: 56px;
       }
 
+      .child-reader .page-emoji {
+        min-height: 112px;
+        font-size: 72px;
+      }
+
       .page-text {
         min-height: 48px;
         margin: 8px 0 12px;
         font-size: 18px;
         line-height: 1.45;
         text-align: center;
+      }
+
+      .child-reader .page-text {
+        font-size: 20px;
       }
 
       .reader-controls {
@@ -203,26 +240,48 @@ function render(): void {
       }
     </style>
     <main class="shell">
+      <nav class="mode-switch" aria-label="モード切替">
+        <button
+          type="button"
+          class="mode-button"
+          data-mode="child"
+          aria-pressed="${view.mode === "child" ? "true" : "false"}"
+        >
+          こども
+        </button>
+        <button
+          type="button"
+          class="mode-button"
+          data-mode="parent"
+          aria-pressed="${view.mode === "parent" ? "true" : "false"}"
+        >
+          保護者
+        </button>
+      </nav>
       <section aria-labelledby="story-list-title">
         <h2 class="section-title" id="story-list-title">ストーリー一覧</h2>
         <div class="story-list">
           ${view.stories.map((story) => renderStoryRow(story)).join("")}
         </div>
-        <form class="story-form" data-form="add-story">
-          <div class="story-form-row">
-            <input
-              class="story-input"
-              name="title"
-              type="text"
-              autocomplete="off"
-              placeholder="新しいストーリー"
-              aria-label="新しいストーリー名"
-            >
-            <button type="submit" class="form-button">追加</button>
-          </div>
-        </form>
         ${
-          view.selectedStory === null
+          view.isChildMode
+            ? ""
+            : `<form class="story-form" data-form="add-story">
+                <div class="story-form-row">
+                  <input
+                    class="story-input"
+                    name="title"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="新しいストーリー"
+                    aria-label="新しいストーリー名"
+                  >
+                  <button type="submit" class="form-button">追加</button>
+                </div>
+              </form>`
+        }
+        ${
+          view.selectedStory === null || view.isChildMode
             ? ""
             : `<form class="story-form" data-form="edit-story">
                 <div class="story-form-row">
@@ -239,8 +298,8 @@ function render(): void {
               </form>`
         }
       </section>
-      ${renderPageEditor(view.selectedStory)}
-      <section class="reader" aria-live="polite">
+      ${view.isChildMode ? "" : renderPageEditor(view.selectedStory)}
+      <section class="reader ${view.isChildMode ? "child-reader" : ""}" aria-live="polite">
         <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? "ストーリーがありません")}</h2>
         <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
         <p class="page-text">${escapeHtml(view.currentPage?.text ?? "ストーリーを追加すると、ここで読めます。")}</p>
@@ -252,6 +311,17 @@ function render(): void {
       </section>
     </main>
   `;
+
+  app.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.mode;
+      if (mode !== "child" && mode !== "parent") {
+        return;
+      }
+
+      dispatch({ type: "set-mode", mode });
+    });
+  });
 
   app.querySelectorAll<HTMLButtonElement>("[data-story-id]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -386,6 +456,17 @@ function render(): void {
 
 function renderStoryRow(story: SocialStory): string {
   const isSelected = story.id === appState.readerState.selectedStoryId;
+  const deleteButton = appState.mode === "child"
+    ? ""
+    : `<button
+        type="button"
+        class="story-delete"
+        data-action="delete-story"
+        data-delete-story-id="${escapeHtml(story.id)}"
+        aria-label="${escapeHtml(story.title)}を削除"
+      >
+        削除
+      </button>`;
 
   return `
     <div class="story-row">
@@ -397,15 +478,7 @@ function renderStoryRow(story: SocialStory): string {
       >
         ${escapeHtml(story.title)}
       </button>
-      <button
-        type="button"
-        class="story-delete"
-        data-action="delete-story"
-        data-delete-story-id="${escapeHtml(story.id)}"
-        aria-label="${escapeHtml(story.title)}を削除"
-      >
-        削除
-      </button>
+      ${deleteButton}
     </div>
   `;
 }

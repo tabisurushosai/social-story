@@ -3,7 +3,7 @@
 - [x] T1B: 保存は src/storage.ts の store(get/set/remove)経由に統一し、状態・ロジックは src/core/ に chrome.*/DOM 非依存で分離する(将来PWA移植のため)
 - [x] T002: ストーリーのCRUDを chrome.storage.local に保存・読込
 - [x] T003: ストーリー内ページ(絵文字+短文)のCRUD+並べ替え
-- [ ] T004: 子供モードでページめくり(前へ/次へ)閲覧
+- [x] T004: 子供モードでページめくり(前へ/次へ)閲覧
 - [ ] T005: プリセット(よくある場面の物語)を内蔵し初回から使える状態に
 - [ ] T006: 保護者/子供モード切替を簡易PIN(storage.local)で実装
 - [ ] T007: 起動時に storage.local から全状態を復元
