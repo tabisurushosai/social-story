@@ -20,11 +20,16 @@ export interface AppState {
 
 export type AppAction =
   | { type: "select-story"; storyId: string }
+  | { type: "select-page"; pageIndex: number }
   | { type: "previous-page" }
   | { type: "next-page" }
   | { type: "add-story"; title: string }
   | { type: "update-story-title"; storyId: string; title: string }
-  | { type: "delete-story"; storyId: string };
+  | { type: "delete-story"; storyId: string }
+  | { type: "add-page"; storyId: string; emoji: string; text: string }
+  | { type: "update-page"; storyId: string; pageId: string; emoji: string; text: string }
+  | { type: "delete-page"; storyId: string; pageId: string }
+  | { type: "move-page"; storyId: string; pageId: string; direction: "up" | "down" };
 
 export interface ReaderView {
   stories: SocialStory[];
@@ -50,6 +55,14 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         ...state,
         readerState: selectStory(state.readerState, action.storyId),
       };
+    case "select-page":
+      return normalizeAppState({
+        ...state,
+        readerState: {
+          ...state.readerState,
+          pageIndex: action.pageIndex,
+        },
+      });
     case "previous-page":
       return {
         ...state,
@@ -85,6 +98,110 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       const readerState =
         state.readerState.selectedStoryId === action.storyId
           ? createReaderState(stories)
+          : state.readerState;
+
+      return normalizeAppState({
+        stories,
+        readerState,
+      });
+    }
+    case "add-page": {
+      const story = state.stories.find((item) => item.id === action.storyId);
+      if (story === undefined) {
+        return state;
+      }
+
+      const page = createStoryPage(story.pages, action.emoji, action.text);
+      const stories = updateStory(state.stories, action.storyId, {
+        ...story,
+        pages: [...story.pages, page],
+      });
+
+      return normalizeAppState({
+        stories,
+        readerState:
+          state.readerState.selectedStoryId === action.storyId
+            ? { ...state.readerState, pageIndex: story.pages.length }
+            : state.readerState,
+      });
+    }
+    case "update-page": {
+      const stories = state.stories.map((story) =>
+        story.id === action.storyId
+          ? {
+              ...story,
+              pages: story.pages.map((page) =>
+                page.id === action.pageId
+                  ? {
+                      ...page,
+                      emoji: normalizePageEmoji(action.emoji),
+                      text: normalizePageText(action.text),
+                    }
+                  : page,
+              ),
+            }
+          : story,
+      );
+
+      return normalizeAppState({
+        ...state,
+        stories,
+      });
+    }
+    case "delete-page": {
+      const story = state.stories.find((item) => item.id === action.storyId);
+      if (story === undefined) {
+        return state;
+      }
+
+      const pageIndex = story.pages.findIndex((page) => page.id === action.pageId);
+      if (pageIndex === -1) {
+        return state;
+      }
+
+      const pages = story.pages.filter((page) => page.id !== action.pageId);
+      const stories = updateStory(state.stories, action.storyId, { ...story, pages });
+      const currentPageId = story.pages[state.readerState.pageIndex]?.id;
+      const nextPageIndex = currentPageId === undefined ? -1 : pages.findIndex((page) => page.id === currentPageId);
+      const readerState =
+        state.readerState.selectedStoryId === action.storyId
+          ? {
+              ...state.readerState,
+              pageIndex: nextPageIndex === -1 ? Math.min(state.readerState.pageIndex, pages.length - 1) : nextPageIndex,
+            }
+          : state.readerState;
+
+      return normalizeAppState({
+        stories,
+        readerState,
+      });
+    }
+    case "move-page": {
+      const story = state.stories.find((item) => item.id === action.storyId);
+      if (story === undefined) {
+        return state;
+      }
+
+      const fromIndex = story.pages.findIndex((page) => page.id === action.pageId);
+      if (fromIndex === -1) {
+        return state;
+      }
+
+      const toIndex = action.direction === "up" ? fromIndex - 1 : fromIndex + 1;
+      if (toIndex < 0 || toIndex >= story.pages.length) {
+        return state;
+      }
+
+      const pages = [...story.pages];
+      const [page] = pages.splice(fromIndex, 1);
+      pages.splice(toIndex, 0, page);
+
+      const stories = updateStory(state.stories, action.storyId, { ...story, pages });
+      const currentPageId = story.pages[state.readerState.pageIndex]?.id;
+      const nextPageIndex = currentPageId === undefined ? toIndex : pages.findIndex((item) => item.id === currentPageId);
+      const readerState =
+        state.readerState.selectedStoryId === action.storyId
+          ? { ...state.readerState, pageIndex: nextPageIndex === -1 ? toIndex : nextPageIndex }
           : state.readerState;
 
       return normalizeAppState({
@@ -159,6 +276,14 @@ function createStory(existingStories: SocialStory[], title: string): SocialStory
   };
 }
 
+function createStoryPage(existingPages: StoryPage[], emoji: string, text: string): StoryPage {
+  return {
+    id: createStoryPageId(existingPages),
+    emoji: normalizePageEmoji(emoji),
+    text: normalizePageText(text),
+  };
+}
+
 function createStoryId(existingStories: SocialStory[]): string {
   const existingIds = new Set(existingStories.map((story) => story.id));
   let nextNumber = existingStories.length + 1;
@@ -172,7 +297,34 @@ function createStoryId(existingStories: SocialStory[]): string {
   return id;
 }
 
+function createStoryPageId(existingPages: StoryPage[]): string {
+  const existingIds = new Set(existingPages.map((page) => page.id));
+  let nextNumber = existingPages.length + 1;
+  let id = `page-${nextNumber}`;
+
+  while (existingIds.has(id)) {
+    nextNumber += 1;
+    id = `page-${nextNumber}`;
+  }
+
+  return id;
+}
+
+function updateStory(stories: SocialStory[], storyId: string, updatedStory: SocialStory): SocialStory[] {
+  return stories.map((story) => (story.id === storyId ? updatedStory : story));
+}
+
 function normalizeStoryTitle(title: string): string {
   const trimmedTitle = title.trim();
   return trimmedTitle.length > 0 ? trimmedTitle : "あたらしいストーリー";
+}
+
+function normalizePageEmoji(emoji: string): string {
+  const trimmedEmoji = emoji.trim();
+  return trimmedEmoji.length > 0 ? trimmedEmoji : "📘";
+}
+
+function normalizePageText(text: string): string {
+  const trimmedText = text.trim();
+  return trimmedText.length > 0 ? trimmedText : "あたらしい ページです。";
 }

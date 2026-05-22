@@ -95,13 +95,44 @@ function render(): void {
         margin-top: 10px;
       }
 
+      .page-editor {
+        display: grid;
+        gap: 8px;
+      }
+
+      .page-editor-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .page-editor-row {
+        border: 1px solid #d7e0e5;
+        border-radius: 8px;
+        display: grid;
+        gap: 6px;
+        padding: 8px;
+      }
+
       .story-form-row {
         display: grid;
         grid-template-columns: 1fr auto;
         gap: 6px;
       }
 
-      .story-input {
+      .page-form-row {
+        display: grid;
+        grid-template-columns: 46px 1fr auto;
+        gap: 6px;
+      }
+
+      .page-actions {
+        display: grid;
+        grid-template-columns: repeat(3, auto) 1fr;
+        gap: 6px;
+      }
+
+      .story-input,
+      .page-input {
         min-width: 0;
         border: 1px solid #aab7bf;
         border-radius: 8px;
@@ -159,6 +190,12 @@ function render(): void {
         opacity: 0.65;
       }
 
+      .page-actions button:disabled {
+        color: #7b8991;
+        cursor: default;
+        opacity: 0.65;
+      }
+
       .page-count {
         color: #52616a;
         font-size: 12px;
@@ -202,6 +239,7 @@ function render(): void {
               </form>`
         }
       </section>
+      ${renderPageEditor(view.selectedStory)}
       <section class="reader" aria-live="polite">
         <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? "ストーリーがありません")}</h2>
         <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
@@ -223,6 +261,17 @@ function render(): void {
       }
 
       dispatch({ type: "select-story", storyId });
+    });
+  });
+
+  app.querySelectorAll<HTMLButtonElement>('[data-action="select-page"]').forEach((button) => {
+    button.addEventListener("click", () => {
+      const pageIndex = Number(button.dataset.pageIndex);
+      if (!Number.isInteger(pageIndex)) {
+        return;
+      }
+
+      dispatch({ type: "select-page", pageIndex });
     });
   });
 
@@ -260,6 +309,72 @@ function render(): void {
     });
   });
 
+  app.querySelector<HTMLFormElement>('[data-form="add-page"]')?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const selectedStoryId = appState.readerState.selectedStoryId;
+    if (selectedStoryId.length === 0) {
+      return;
+    }
+
+    const form = event.currentTarget as HTMLFormElement;
+    const formData = new FormData(form);
+    dispatch({
+      type: "add-page",
+      storyId: selectedStoryId,
+      emoji: String(formData.get("emoji") ?? ""),
+      text: String(formData.get("text") ?? ""),
+    });
+  });
+
+  app.querySelectorAll<HTMLFormElement>('[data-form="edit-page"]').forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const pageId = form.dataset.pageId;
+      const selectedStoryId = appState.readerState.selectedStoryId;
+      if (pageId === undefined || selectedStoryId.length === 0) {
+        return;
+      }
+
+      const formData = new FormData(form);
+      dispatch({
+        type: "update-page",
+        storyId: selectedStoryId,
+        pageId,
+        emoji: String(formData.get("emoji") ?? ""),
+        text: String(formData.get("text") ?? ""),
+      });
+    });
+  });
+
+  app.querySelectorAll<HTMLButtonElement>('[data-action="delete-page"]').forEach((button) => {
+    button.addEventListener("click", () => {
+      const pageId = button.dataset.pageId;
+      const selectedStoryId = appState.readerState.selectedStoryId;
+      if (pageId === undefined || selectedStoryId.length === 0) {
+        return;
+      }
+
+      dispatch({ type: "delete-page", storyId: selectedStoryId, pageId });
+    });
+  });
+
+  app.querySelectorAll<HTMLButtonElement>('[data-action="move-page"]').forEach((button) => {
+    button.addEventListener("click", () => {
+      const pageId = button.dataset.pageId;
+      const direction = button.dataset.direction;
+      const selectedStoryId = appState.readerState.selectedStoryId;
+      if (
+        pageId === undefined ||
+        selectedStoryId.length === 0 ||
+        (direction !== "up" && direction !== "down")
+      ) {
+        return;
+      }
+
+      dispatch({ type: "move-page", storyId: selectedStoryId, pageId, direction });
+    });
+  });
+
   app.querySelector<HTMLButtonElement>('[data-action="previous"]')?.addEventListener("click", () => {
     dispatch({ type: "previous-page" });
   });
@@ -292,6 +407,114 @@ function renderStoryRow(story: SocialStory): string {
         削除
       </button>
     </div>
+  `;
+}
+
+function renderPageEditor(story: SocialStory | null): string {
+  if (story === null) {
+    return "";
+  }
+
+  return `
+    <section class="page-editor" aria-labelledby="page-editor-title">
+      <h2 class="section-title" id="page-editor-title">ページ編集</h2>
+      <div class="page-editor-list">
+        ${story.pages.map((page, index) => renderPageEditorRow(page, index, story.pages.length)).join("")}
+      </div>
+      <form class="story-form" data-form="add-page">
+        <div class="page-form-row">
+          <input
+            class="page-input"
+            name="emoji"
+            type="text"
+            autocomplete="off"
+            inputmode="text"
+            maxlength="8"
+            placeholder="📘"
+            aria-label="追加するページの絵文字"
+          >
+          <input
+            class="page-input"
+            name="text"
+            type="text"
+            autocomplete="off"
+            placeholder="ページの文"
+            aria-label="追加するページの文"
+          >
+          <button type="submit" class="form-button">追加</button>
+        </div>
+      </form>
+    </section>
+  `;
+}
+
+function renderPageEditorRow(page: SocialStory["pages"][number], index: number, pageCount: number): string {
+  const isCurrent = index === appState.readerState.pageIndex;
+
+  return `
+    <form class="page-editor-row" data-form="edit-page" data-page-id="${escapeHtml(page.id)}">
+      <div class="page-form-row">
+        <input
+          class="page-input"
+          name="emoji"
+          type="text"
+          autocomplete="off"
+          inputmode="text"
+          maxlength="8"
+          value="${escapeHtml(page.emoji)}"
+          aria-label="${index + 1}ページ目の絵文字"
+        >
+        <input
+          class="page-input"
+          name="text"
+          type="text"
+          autocomplete="off"
+          value="${escapeHtml(page.text)}"
+          aria-label="${index + 1}ページ目の文"
+        >
+        <button type="submit" class="form-button">保存</button>
+      </div>
+      <div class="page-actions">
+        <button
+          type="button"
+          class="form-button"
+          data-action="move-page"
+          data-page-id="${escapeHtml(page.id)}"
+          data-direction="up"
+          ${index === 0 ? "disabled" : ""}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          class="form-button"
+          data-action="move-page"
+          data-page-id="${escapeHtml(page.id)}"
+          data-direction="down"
+          ${index === pageCount - 1 ? "disabled" : ""}
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          class="form-button"
+          data-action="select-page"
+          data-page-id="${escapeHtml(page.id)}"
+          data-page-index="${index}"
+          aria-pressed="${isCurrent ? "true" : "false"}"
+        >
+          表示
+        </button>
+        <button
+          type="button"
+          class="form-button"
+          data-action="delete-page"
+          data-page-id="${escapeHtml(page.id)}"
+        >
+          削除
+        </button>
+      </div>
+    </form>
   `;
 }
 
