@@ -5,6 +5,7 @@ import {
   reduceAppState,
   type AppAction,
   type AppState,
+  type ReaderView,
 } from "./core/appState";
 import { loadAppState, saveAppState } from "./core/appStorage";
 import type { SocialStory } from "./core/storyReader";
@@ -246,6 +247,46 @@ function render(): void {
         font-size: 12px;
         white-space: nowrap;
       }
+
+      .premium-panel {
+        border: 1px solid #d7e0e5;
+        border-radius: 8px;
+        display: grid;
+        gap: 8px;
+        padding: 10px;
+      }
+
+      .premium-status,
+      .limit-note {
+        color: #52616a;
+        font-size: 12px;
+        line-height: 1.4;
+        margin: 0;
+      }
+
+      .premium-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .premium-link {
+        border: 1px solid #aab7bf;
+        border-radius: 8px;
+        color: #182026;
+        display: inline-block;
+        font: inherit;
+        padding: 7px 8px;
+        text-align: center;
+        text-decoration: none;
+      }
+
+      .form-button:disabled,
+      .page-input:disabled {
+        color: #7b8991;
+        cursor: default;
+        opacity: 0.65;
+      }
     </style>
     <main class="shell">
       <nav class="mode-switch" aria-label="${tAttr("modeSwitchLabel")}">
@@ -284,6 +325,7 @@ function render(): void {
               </div>
             </form>`
       }
+      ${view.isChildMode ? "" : renderPremiumPanel(view)}
       <section aria-labelledby="story-list-title">
         <h2 class="section-title" id="story-list-title">${t("storyListTitle")}</h2>
         <div class="story-list">
@@ -302,8 +344,15 @@ function render(): void {
                     placeholder="${tAttr("newStoryPlaceholder")}"
                     aria-label="${tAttr("newStoryLabel")}"
                   >
-                  <button type="submit" class="form-button">${t("add")}</button>
+                  <button type="submit" class="form-button" ${view.premium.canAddStory ? "" : "disabled"}>
+                    ${t("add")}
+                  </button>
                 </div>
+                ${
+                  view.premium.canAddStory
+                    ? ""
+                    : `<p class="limit-note">${t("freeStoryLimitReached", [String(view.premium.storyLimit ?? "")])}</p>`
+                }
               </form>`
         }
         ${
@@ -324,7 +373,7 @@ function render(): void {
               </form>`
         }
       </section>
-      ${view.isChildMode ? "" : renderPageEditor(view.selectedStory)}
+      ${view.isChildMode ? "" : renderPageEditor(view.selectedStory, view)}
       <section class="reader ${view.isChildMode ? "child-reader" : ""}" aria-live="polite">
         <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? t("emptyStoryTitle"))}</h2>
         <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
@@ -431,6 +480,14 @@ function render(): void {
     dispatch({ type: "update-parent-pin", pin: String(formData.get("pin") ?? "") });
   });
 
+  app.querySelector<HTMLButtonElement>('[data-action="start-premium-trial"]')?.addEventListener("click", () => {
+    dispatch({ type: "start-premium-trial" });
+  });
+
+  app.querySelector<HTMLButtonElement>('[data-action="unlock-premium"]')?.addEventListener("click", () => {
+    dispatch({ type: "unlock-premium" });
+  });
+
   app.querySelector<HTMLFormElement>('[data-form="add-page"]')?.addEventListener("submit", (event) => {
     event.preventDefault();
     const selectedStoryId = appState.readerState.selectedStoryId;
@@ -535,7 +592,38 @@ function renderStoryRow(story: SocialStory): string {
   `;
 }
 
-function renderPageEditor(story: SocialStory | null): string {
+function renderPremiumPanel(view: ReaderView): string {
+  const status = view.premium.isPremiumActive
+    ? view.premium.trialDaysRemaining > 0
+      ? t("premiumTrialStatus", [String(view.premium.trialDaysRemaining)])
+      : t("premiumActiveStatus")
+    : t("premiumFreeStatus", [
+        String(view.premium.storyLimit ?? ""),
+        String(view.premium.pageLimit),
+      ]);
+  const trialButton = view.premium.isTrialAvailable
+    ? `<button type="button" class="form-button" data-action="start-premium-trial">${t("startTrial")}</button>`
+    : `<button type="button" class="form-button" disabled>${t("trialUsed")}</button>`;
+  const unlockButton = view.premium.isPremiumActive
+    ? ""
+    : `<button type="button" class="form-button" data-action="unlock-premium">${t("activatePremium")}</button>`;
+
+  return `
+    <section class="premium-panel" aria-labelledby="premium-title">
+      <h2 class="section-title" id="premium-title">${t("premiumTitle")}</h2>
+      <p class="premium-status">${status}</p>
+      <div class="premium-actions">
+        ${trialButton}
+        <a class="premium-link" href="${escapeHtml(view.premium.checkoutUrl)}" target="_blank" rel="noreferrer">
+          ${t("openCheckout")}
+        </a>
+        ${unlockButton}
+      </div>
+    </section>
+  `;
+}
+
+function renderPageEditor(story: SocialStory | null, view: ReaderView): string {
   if (story === null) {
     return "";
   }
@@ -544,7 +632,7 @@ function renderPageEditor(story: SocialStory | null): string {
     <section class="page-editor" aria-labelledby="page-editor-title">
       <h2 class="section-title" id="page-editor-title">${t("pageEditorTitle")}</h2>
       <div class="page-editor-list">
-        ${story.pages.map((page, index) => renderPageEditorRow(page, index, story.pages.length)).join("")}
+        ${story.pages.map((page, index) => renderPageEditorRow(page, index, story.pages.length, view)).join("")}
       </div>
       <form class="story-form" data-form="add-page">
         <div class="page-form-row">
@@ -557,6 +645,7 @@ function renderPageEditor(story: SocialStory | null): string {
             maxlength="8"
             placeholder="📘"
             aria-label="${tAttr("addPageEmojiLabel")}"
+            ${view.premium.canReplaceEmoji ? "" : "disabled"}
           >
           <input
             class="page-input"
@@ -566,14 +655,26 @@ function renderPageEditor(story: SocialStory | null): string {
             placeholder="${tAttr("pageTextPlaceholder")}"
             aria-label="${tAttr("addPageTextLabel")}"
           >
-          <button type="submit" class="form-button">${t("add")}</button>
+          <button type="submit" class="form-button" ${view.premium.canAddPageToSelectedStory ? "" : "disabled"}>
+            ${t("add")}
+          </button>
         </div>
+        ${
+          view.premium.canAddPageToSelectedStory
+            ? ""
+            : `<p class="limit-note">${t("pageLimitReached", [String(view.premium.pageLimit)])}</p>`
+        }
       </form>
     </section>
   `;
 }
 
-function renderPageEditorRow(page: SocialStory["pages"][number], index: number, pageCount: number): string {
+function renderPageEditorRow(
+  page: SocialStory["pages"][number],
+  index: number,
+  pageCount: number,
+  view: ReaderView,
+): string {
   const isCurrent = index === appState.readerState.pageIndex;
 
   return `
@@ -588,6 +689,7 @@ function renderPageEditorRow(page: SocialStory["pages"][number], index: number, 
           maxlength="8"
           value="${escapeHtml(page.emoji)}"
           aria-label="${tAttr("pageEmojiLabel", [String(index + 1)])}"
+          ${view.premium.canReplaceEmoji ? "" : "disabled"}
         >
         <input
           class="page-input"

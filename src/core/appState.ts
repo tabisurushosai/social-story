@@ -18,14 +18,22 @@ export interface AppState {
   readerState: ReaderState;
   mode: AppMode;
   parentPin: string;
+  premium: PremiumState;
 }
 
 export type AppMode = "child" | "parent";
+
+export interface PremiumState {
+  trialStartedAtMs: number | null;
+  isPremiumUnlocked: boolean;
+}
 
 export type AppAction =
   | { type: "set-child-mode" }
   | { type: "enter-parent-mode"; pin: string }
   | { type: "update-parent-pin"; pin: string }
+  | { type: "start-premium-trial" }
+  | { type: "unlock-premium" }
   | { type: "select-story"; storyId: string }
   | { type: "select-page"; pageIndex: number }
   | { type: "previous-page" }
@@ -48,9 +56,29 @@ export interface ReaderView {
   pageLabel: string;
   canGoPrevious: boolean;
   canGoNext: boolean;
+  premium: PremiumView;
+}
+
+export interface PremiumView {
+  isPremiumActive: boolean;
+  isTrialAvailable: boolean;
+  trialDaysRemaining: number;
+  storyLimit: number | null;
+  pageLimit: number;
+  canAddStory: boolean;
+  canAddPageToSelectedStory: boolean;
+  canReplaceEmoji: boolean;
+  checkoutUrl: string;
 }
 
 export const DEFAULT_PARENT_PIN = "1234";
+export const FREE_STORY_LIMIT = 2;
+export const FREE_PAGE_LIMIT = 3;
+export const PREMIUM_PAGE_LIMIT = 12;
+export const PREMIUM_TRIAL_DAYS = 7;
+export const STRIPE_CHECKOUT_URL = "https://checkout.stripe.com/c/pay/social-story-premium";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function createInitialAppState(stories: SocialStory[] = createPresetStories()): AppState {
   return {
@@ -58,6 +86,7 @@ export function createInitialAppState(stories: SocialStory[] = createPresetStori
     readerState: createReaderState(stories),
     mode: "child",
     parentPin: DEFAULT_PARENT_PIN,
+    premium: createInitialPremiumState(),
   };
 }
 
@@ -81,6 +110,26 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         parentPin: normalizeParentPin(action.pin),
+      };
+    case "start-premium-trial":
+      if (state.premium.trialStartedAtMs !== null) {
+        return state;
+      }
+
+      return {
+        ...state,
+        premium: {
+          ...state.premium,
+          trialStartedAtMs: Date.now(),
+        },
+      };
+    case "unlock-premium":
+      return {
+        ...state,
+        premium: {
+          ...state.premium,
+          isPremiumUnlocked: true,
+        },
       };
     case "select-story":
       return {
@@ -106,6 +155,10 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         readerState: goNext(state.stories, state.readerState),
       };
     case "add-story": {
+      if (!canAddStory(state)) {
+        return state;
+      }
+
       const story = createStory(state.stories, action.title);
       const stories = [...state.stories, story];
 
@@ -114,6 +167,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         readerState: selectStory(state.readerState, story.id),
         mode: state.mode,
         parentPin: state.parentPin,
+        premium: state.premium,
       };
     }
     case "update-story-title": {
@@ -139,11 +193,16 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         readerState,
         mode: state.mode,
         parentPin: state.parentPin,
+        premium: state.premium,
       });
     }
     case "add-page": {
       const story = state.stories.find((item) => item.id === action.storyId);
       if (story === undefined) {
+        return state;
+      }
+
+      if (!canAddPage(state, story)) {
         return state;
       }
 
@@ -161,6 +220,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
             : state.readerState,
         mode: state.mode,
         parentPin: state.parentPin,
+        premium: state.premium,
       });
     }
     case "update-page": {
@@ -172,7 +232,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
                 page.id === action.pageId
                   ? {
                       ...page,
-                      emoji: normalizePageEmoji(action.emoji),
+                      emoji: canReplaceEmoji(state) ? normalizePageEmoji(action.emoji) : page.emoji,
                       text: normalizePageText(action.text),
                     }
                   : page,
@@ -214,6 +274,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         readerState,
         mode: state.mode,
         parentPin: state.parentPin,
+        premium: state.premium,
       });
     }
     case "move-page": {
@@ -249,6 +310,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         readerState,
         mode: state.mode,
         parentPin: state.parentPin,
+        premium: state.premium,
       });
     }
   }
@@ -258,6 +320,7 @@ export function createReaderView(state: AppState): ReaderView {
   const selectedStory = getSelectedStory(state.stories, state.readerState);
   const currentPage = getCurrentPage(state.stories, state.readerState);
   const pageCount = selectedStory?.pages.length ?? 0;
+  const premium = createPremiumView(state);
 
   return {
     stories: state.stories,
@@ -269,6 +332,7 @@ export function createReaderView(state: AppState): ReaderView {
     pageLabel: pageCount === 0 ? "0 / 0" : `${state.readerState.pageIndex + 1} / ${pageCount}`,
     canGoPrevious: canGoPrevious(state.readerState),
     canGoNext: canGoNext(state.stories, state.readerState),
+    premium,
   };
 }
 
@@ -281,6 +345,7 @@ export function normalizeAppState(value: unknown): AppState {
   const readerState = normalizeReaderState(value.readerState);
   const mode = normalizeAppMode(value.mode);
   const parentPin = normalizeParentPin(value.parentPin);
+  const premium = normalizePremiumState(value.premium);
 
   if (stories.length === 0) {
     return {
@@ -288,6 +353,7 @@ export function normalizeAppState(value: unknown): AppState {
       readerState: createReaderState([]),
       mode,
       parentPin,
+      premium,
     };
   }
 
@@ -298,6 +364,7 @@ export function normalizeAppState(value: unknown): AppState {
       readerState: createReaderState(stories),
       mode,
       parentPin,
+      premium,
     };
   }
 
@@ -308,11 +375,52 @@ export function normalizeAppState(value: unknown): AppState {
     stories,
     mode,
     parentPin,
+    premium,
     readerState: {
       selectedStoryId: readerState.selectedStoryId,
       pageIndex: Math.min(Math.max(0, readerState.pageIndex), lastPageIndex),
     },
   };
+}
+
+export function createInitialPremiumState(): PremiumState {
+  return {
+    trialStartedAtMs: null,
+    isPremiumUnlocked: false,
+  };
+}
+
+export function createPremiumView(state: AppState): PremiumView {
+  const selectedStory = getSelectedStory(state.stories, state.readerState);
+  const active = isPremiumActive(state);
+
+  return {
+    isPremiumActive: active,
+    isTrialAvailable: state.premium.trialStartedAtMs === null,
+    trialDaysRemaining: getTrialDaysRemaining(state.premium),
+    storyLimit: active ? null : FREE_STORY_LIMIT,
+    pageLimit: active ? PREMIUM_PAGE_LIMIT : FREE_PAGE_LIMIT,
+    canAddStory: canAddStory(state),
+    canAddPageToSelectedStory: selectedStory !== null && canAddPage(state, selectedStory),
+    canReplaceEmoji: canReplaceEmoji(state),
+    checkoutUrl: STRIPE_CHECKOUT_URL,
+  };
+}
+
+export function isPremiumActive(state: AppState): boolean {
+  return state.premium.isPremiumUnlocked || getTrialDaysRemaining(state.premium) > 0;
+}
+
+function canAddStory(state: AppState): boolean {
+  return isPremiumActive(state) || state.stories.length < FREE_STORY_LIMIT;
+}
+
+function canAddPage(state: AppState, story: SocialStory): boolean {
+  return story.pages.length < (isPremiumActive(state) ? PREMIUM_PAGE_LIMIT : FREE_PAGE_LIMIT);
+}
+
+function canReplaceEmoji(state: AppState): boolean {
+  return isPremiumActive(state);
 }
 
 function createStory(existingStories: SocialStory[], title: string): SocialStory {
@@ -456,6 +564,30 @@ function normalizeReaderState(value: unknown): ReaderState {
     selectedStoryId: typeof value.selectedStoryId === "string" ? value.selectedStoryId : "",
     pageIndex: typeof value.pageIndex === "number" && Number.isFinite(value.pageIndex) ? value.pageIndex : 0,
   };
+}
+
+function normalizePremiumState(value: unknown): PremiumState {
+  if (!isRecord(value)) {
+    return createInitialPremiumState();
+  }
+
+  return {
+    trialStartedAtMs:
+      typeof value.trialStartedAtMs === "number" && Number.isFinite(value.trialStartedAtMs)
+        ? value.trialStartedAtMs
+        : null,
+    isPremiumUnlocked: value.isPremiumUnlocked === true,
+  };
+}
+
+function getTrialDaysRemaining(premium: PremiumState): number {
+  if (premium.trialStartedAtMs === null) {
+    return 0;
+  }
+
+  const elapsedMs = Date.now() - premium.trialStartedAtMs;
+  const remainingMs = PREMIUM_TRIAL_DAYS * DAY_MS - elapsedMs;
+  return Math.max(0, Math.ceil(remainingMs / DAY_MS));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
