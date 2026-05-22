@@ -1,29 +1,23 @@
 import {
-  canGoNext,
-  canGoPrevious,
-  createReaderState,
-  getCurrentPage,
-  getSelectedStory,
-  goNext,
-  goPrevious,
-  selectStory,
-  starterStories,
-  type ReaderState,
-  type SocialStory,
-} from "./core/storyReader";
+  createInitialAppState,
+  createReaderView,
+  reduceAppState,
+  type AppAction,
+  type AppState,
+} from "./core/appState";
+import { loadAppState, saveAppState } from "./core/appStorage";
+import type { SocialStory } from "./core/storyReader";
+import { store } from "./storage";
 
 const app = document.querySelector<HTMLDivElement>("#app");
-const stories: SocialStory[] = starterStories;
-let readerState: ReaderState = createReaderState(stories);
+let appState: AppState = createInitialAppState();
 
 function render(): void {
   if (app === null) {
     return;
   }
 
-  const selectedStory = getSelectedStory(stories, readerState);
-  const currentPage = getCurrentPage(stories, readerState);
-  const pageCount = selectedStory?.pages.length ?? 0;
+  const view = createReaderView(appState);
 
   app.innerHTML = `
     <style>
@@ -133,17 +127,17 @@ function render(): void {
       <section aria-labelledby="story-list-title">
         <h2 class="section-title" id="story-list-title">ストーリー一覧</h2>
         <div class="story-list">
-          ${stories.map((story) => renderStoryButton(story)).join("")}
+          ${view.stories.map((story) => renderStoryButton(story)).join("")}
         </div>
       </section>
       <section class="reader" aria-live="polite">
-        <h2 class="story-title">${escapeHtml(selectedStory?.title ?? "ストーリーがありません")}</h2>
-        <div class="page-emoji" aria-hidden="true">${escapeHtml(currentPage?.emoji ?? "📘")}</div>
-        <p class="page-text">${escapeHtml(currentPage?.text ?? "ストーリーを追加すると、ここで読めます。")}</p>
+        <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? "ストーリーがありません")}</h2>
+        <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
+        <p class="page-text">${escapeHtml(view.currentPage?.text ?? "ストーリーを追加すると、ここで読めます。")}</p>
         <div class="reader-controls">
-          <button type="button" data-action="previous" ${canGoPrevious(readerState) ? "" : "disabled"}>前へ</button>
-          <span class="page-count">${pageCount === 0 ? "0 / 0" : `${readerState.pageIndex + 1} / ${pageCount}`}</span>
-          <button type="button" data-action="next" ${canGoNext(stories, readerState) ? "" : "disabled"}>次へ</button>
+          <button type="button" data-action="previous" ${view.canGoPrevious ? "" : "disabled"}>前へ</button>
+          <span class="page-count">${view.pageLabel}</span>
+          <button type="button" data-action="next" ${view.canGoNext ? "" : "disabled"}>次へ</button>
         </div>
       </section>
     </main>
@@ -156,24 +150,21 @@ function render(): void {
         return;
       }
 
-      readerState = selectStory(readerState, storyId);
-      render();
+      dispatch({ type: "select-story", storyId });
     });
   });
 
   app.querySelector<HTMLButtonElement>('[data-action="previous"]')?.addEventListener("click", () => {
-    readerState = goPrevious(readerState);
-    render();
+    dispatch({ type: "previous-page" });
   });
 
   app.querySelector<HTMLButtonElement>('[data-action="next"]')?.addEventListener("click", () => {
-    readerState = goNext(stories, readerState);
-    render();
+    dispatch({ type: "next-page" });
   });
 }
 
 function renderStoryButton(story: SocialStory): string {
-  const isSelected = story.id === readerState.selectedStoryId;
+  const isSelected = story.id === appState.readerState.selectedStoryId;
 
   return `
     <button
@@ -187,6 +178,12 @@ function renderStoryButton(story: SocialStory): string {
   `;
 }
 
+function dispatch(action: AppAction): void {
+  appState = reduceAppState(appState, action);
+  void saveAppState(store, appState);
+  render();
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -196,4 +193,9 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#039;");
 }
 
-render();
+async function start(): Promise<void> {
+  appState = await loadAppState(store);
+  render();
+}
+
+void start();
