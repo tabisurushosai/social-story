@@ -7,11 +7,11 @@ import {
   goNext,
   goPrevious,
   selectStory,
-  starterStories,
   type ReaderState,
   type SocialStory,
   type StoryPage,
 } from "./storyReader";
+import { createPresetStories } from "./presets";
 
 export interface AppState {
   stories: SocialStory[];
@@ -47,7 +47,7 @@ export interface ReaderView {
   canGoNext: boolean;
 }
 
-export function createInitialAppState(stories: SocialStory[] = starterStories): AppState {
+export function createInitialAppState(stories: SocialStory[] = createPresetStories()): AppState {
   return {
     stories,
     readerState: createReaderState(stories),
