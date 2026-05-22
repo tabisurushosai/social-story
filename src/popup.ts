@@ -11,6 +11,7 @@ import type { SocialStory } from "./core/storyReader";
 import { store } from "./storage";
 
 const app = document.querySelector<HTMLDivElement>("#app");
+const popupTitle = document.querySelector<HTMLElement>("[data-i18n-title]");
 let appState: AppState = createInitialAppState();
 
 function render(): void {
@@ -247,14 +248,14 @@ function render(): void {
       }
     </style>
     <main class="shell">
-      <nav class="mode-switch" aria-label="モード切替">
+      <nav class="mode-switch" aria-label="${tAttr("modeSwitchLabel")}">
         <button
           type="button"
           class="mode-button"
           data-mode="child"
           aria-pressed="${view.mode === "child" ? "true" : "false"}"
         >
-          こども
+          ${t("childMode")}
         </button>
         <button
           type="button"
@@ -262,13 +263,13 @@ function render(): void {
           data-mode="parent"
           aria-pressed="${view.mode === "parent" ? "true" : "false"}"
         >
-          保護者
+          ${t("parentMode")}
         </button>
       </nav>
       ${
         view.isChildMode
           ? ""
-          : `<form class="pin-form" data-form="update-pin" aria-label="保護者PIN変更">
+          : `<form class="pin-form" data-form="update-pin" aria-label="${tAttr("parentPinChangeLabel")}">
               <div class="story-form-row">
                 <input
                   class="pin-input"
@@ -276,15 +277,15 @@ function render(): void {
                   type="password"
                   inputmode="numeric"
                   autocomplete="off"
-                  placeholder="新しいPIN"
-                  aria-label="新しい保護者PIN"
+                  placeholder="${tAttr("newPinPlaceholder")}"
+                  aria-label="${tAttr("newPinLabel")}"
                 >
-                <button type="submit" class="form-button">PIN保存</button>
+                <button type="submit" class="form-button">${t("savePin")}</button>
               </div>
             </form>`
       }
       <section aria-labelledby="story-list-title">
-        <h2 class="section-title" id="story-list-title">ストーリー一覧</h2>
+        <h2 class="section-title" id="story-list-title">${t("storyListTitle")}</h2>
         <div class="story-list">
           ${view.stories.map((story) => renderStoryRow(story)).join("")}
         </div>
@@ -298,10 +299,10 @@ function render(): void {
                     name="title"
                     type="text"
                     autocomplete="off"
-                    placeholder="新しいストーリー"
-                    aria-label="新しいストーリー名"
+                    placeholder="${tAttr("newStoryPlaceholder")}"
+                    aria-label="${tAttr("newStoryLabel")}"
                   >
-                  <button type="submit" class="form-button">追加</button>
+                  <button type="submit" class="form-button">${t("add")}</button>
                 </div>
               </form>`
         }
@@ -316,22 +317,22 @@ function render(): void {
                     type="text"
                     autocomplete="off"
                     value="${escapeHtml(view.selectedStory.title)}"
-                    aria-label="選択中のストーリー名"
+                    aria-label="${tAttr("selectedStoryNameLabel")}"
                   >
-                  <button type="submit" class="form-button">保存</button>
+                  <button type="submit" class="form-button">${t("save")}</button>
                 </div>
               </form>`
         }
       </section>
       ${view.isChildMode ? "" : renderPageEditor(view.selectedStory)}
       <section class="reader ${view.isChildMode ? "child-reader" : ""}" aria-live="polite">
-        <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? "ストーリーがありません")}</h2>
+        <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? t("emptyStoryTitle"))}</h2>
         <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
-        <p class="page-text">${escapeHtml(view.currentPage?.text ?? "ストーリーを追加すると、ここで読めます。")}</p>
+        <p class="page-text">${escapeHtml(view.currentPage?.text ?? t("emptyStoryText"))}</p>
         <div class="reader-controls">
-          <button type="button" data-action="previous" ${view.canGoPrevious ? "" : "disabled"}>前へ</button>
+          <button type="button" data-action="previous" ${view.canGoPrevious ? "" : "disabled"}>${t("previousPage")}</button>
           <span class="page-count">${view.pageLabel}</span>
-          <button type="button" data-action="next" ${view.canGoNext ? "" : "disabled"}>次へ</button>
+          <button type="button" data-action="next" ${view.canGoNext ? "" : "disabled"}>${t("nextPage")}</button>
         </div>
       </section>
     </main>
@@ -353,13 +354,13 @@ function render(): void {
         return;
       }
 
-      const pin = window.prompt("保護者PINを入力してください（初期: 1234）");
+      const pin = window.prompt(t("parentPinPrompt"));
       if (pin === null) {
         return;
       }
 
       if (!isParentPinMatch(appState, pin)) {
-        window.alert("PINが違います");
+        window.alert(t("parentPinMismatch"));
         return;
       }
 
@@ -514,9 +515,9 @@ function renderStoryRow(story: SocialStory): string {
         class="story-delete"
         data-action="delete-story"
         data-delete-story-id="${escapeHtml(story.id)}"
-        aria-label="${escapeHtml(story.title)}を削除"
+        aria-label="${tAttr("deleteStoryLabel", [story.title])}"
       >
-        削除
+        ${t("delete")}
       </button>`;
 
   return `
@@ -541,7 +542,7 @@ function renderPageEditor(story: SocialStory | null): string {
 
   return `
     <section class="page-editor" aria-labelledby="page-editor-title">
-      <h2 class="section-title" id="page-editor-title">ページ編集</h2>
+      <h2 class="section-title" id="page-editor-title">${t("pageEditorTitle")}</h2>
       <div class="page-editor-list">
         ${story.pages.map((page, index) => renderPageEditorRow(page, index, story.pages.length)).join("")}
       </div>
@@ -555,17 +556,17 @@ function renderPageEditor(story: SocialStory | null): string {
             inputmode="text"
             maxlength="8"
             placeholder="📘"
-            aria-label="追加するページの絵文字"
+            aria-label="${tAttr("addPageEmojiLabel")}"
           >
           <input
             class="page-input"
             name="text"
             type="text"
             autocomplete="off"
-            placeholder="ページの文"
-            aria-label="追加するページの文"
+            placeholder="${tAttr("pageTextPlaceholder")}"
+            aria-label="${tAttr("addPageTextLabel")}"
           >
-          <button type="submit" class="form-button">追加</button>
+          <button type="submit" class="form-button">${t("add")}</button>
         </div>
       </form>
     </section>
@@ -586,7 +587,7 @@ function renderPageEditorRow(page: SocialStory["pages"][number], index: number, 
           inputmode="text"
           maxlength="8"
           value="${escapeHtml(page.emoji)}"
-          aria-label="${index + 1}ページ目の絵文字"
+          aria-label="${tAttr("pageEmojiLabel", [String(index + 1)])}"
         >
         <input
           class="page-input"
@@ -594,9 +595,9 @@ function renderPageEditorRow(page: SocialStory["pages"][number], index: number, 
           type="text"
           autocomplete="off"
           value="${escapeHtml(page.text)}"
-          aria-label="${index + 1}ページ目の文"
+          aria-label="${tAttr("pageTextLabel", [String(index + 1)])}"
         >
-        <button type="submit" class="form-button">保存</button>
+        <button type="submit" class="form-button">${t("save")}</button>
       </div>
       <div class="page-actions">
         <button
@@ -605,6 +606,7 @@ function renderPageEditorRow(page: SocialStory["pages"][number], index: number, 
           data-action="move-page"
           data-page-id="${escapeHtml(page.id)}"
           data-direction="up"
+          aria-label="${tAttr("movePageUpLabel", [String(index + 1)])}"
           ${index === 0 ? "disabled" : ""}
         >
           ↑
@@ -615,6 +617,7 @@ function renderPageEditorRow(page: SocialStory["pages"][number], index: number, 
           data-action="move-page"
           data-page-id="${escapeHtml(page.id)}"
           data-direction="down"
+          aria-label="${tAttr("movePageDownLabel", [String(index + 1)])}"
           ${index === pageCount - 1 ? "disabled" : ""}
         >
           ↓
@@ -627,15 +630,16 @@ function renderPageEditorRow(page: SocialStory["pages"][number], index: number, 
           data-page-index="${index}"
           aria-pressed="${isCurrent ? "true" : "false"}"
         >
-          表示
+          ${t("showPage")}
         </button>
         <button
           type="button"
           class="form-button"
           data-action="delete-page"
           data-page-id="${escapeHtml(page.id)}"
+          aria-label="${tAttr("deletePageLabel", [String(index + 1)])}"
         >
-          削除
+          ${t("delete")}
         </button>
       </div>
     </form>
@@ -657,7 +661,24 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#039;");
 }
 
+function t(messageName: string, substitutions?: string[]): string {
+  const message = chrome.i18n.getMessage(messageName, substitutions);
+  return message.length > 0 ? message : messageName;
+}
+
+function tAttr(messageName: string, substitutions?: string[]): string {
+  return escapeHtml(t(messageName, substitutions));
+}
+
 async function start(): Promise<void> {
+  const title = chrome.i18n.getMessage("extName");
+  if (title.length > 0) {
+    document.title = title;
+    if (popupTitle !== null) {
+      popupTitle.textContent = title;
+    }
+  }
+
   appState = await loadAppState(store);
   render();
 }
