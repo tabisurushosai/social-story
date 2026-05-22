@@ -50,6 +50,12 @@ function render(): void {
         gap: 6px;
       }
 
+      .story-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px;
+      }
+
       .story-button {
         width: 100%;
         border: 1px solid #cbd5dc;
@@ -66,6 +72,42 @@ function render(): void {
         border-color: #2f6f73;
         background: #e8f4f2;
         font-weight: 700;
+      }
+
+      .story-delete,
+      .form-button {
+        border: 1px solid #aab7bf;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #182026;
+        cursor: pointer;
+        font: inherit;
+        padding: 7px 8px;
+      }
+
+      .story-delete {
+        min-width: 42px;
+      }
+
+      .story-form {
+        display: grid;
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .story-form-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px;
+      }
+
+      .story-input {
+        min-width: 0;
+        border: 1px solid #aab7bf;
+        border-radius: 8px;
+        color: #182026;
+        font: inherit;
+        padding: 7px 8px;
       }
 
       .reader {
@@ -127,8 +169,38 @@ function render(): void {
       <section aria-labelledby="story-list-title">
         <h2 class="section-title" id="story-list-title">ストーリー一覧</h2>
         <div class="story-list">
-          ${view.stories.map((story) => renderStoryButton(story)).join("")}
+          ${view.stories.map((story) => renderStoryRow(story)).join("")}
         </div>
+        <form class="story-form" data-form="add-story">
+          <div class="story-form-row">
+            <input
+              class="story-input"
+              name="title"
+              type="text"
+              autocomplete="off"
+              placeholder="新しいストーリー"
+              aria-label="新しいストーリー名"
+            >
+            <button type="submit" class="form-button">追加</button>
+          </div>
+        </form>
+        ${
+          view.selectedStory === null
+            ? ""
+            : `<form class="story-form" data-form="edit-story">
+                <div class="story-form-row">
+                  <input
+                    class="story-input"
+                    name="title"
+                    type="text"
+                    autocomplete="off"
+                    value="${escapeHtml(view.selectedStory.title)}"
+                    aria-label="選択中のストーリー名"
+                  >
+                  <button type="submit" class="form-button">保存</button>
+                </div>
+              </form>`
+        }
       </section>
       <section class="reader" aria-live="polite">
         <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? "ストーリーがありません")}</h2>
@@ -154,6 +226,40 @@ function render(): void {
     });
   });
 
+  app.querySelectorAll<HTMLButtonElement>('[data-action="delete-story"]').forEach((button) => {
+    button.addEventListener("click", () => {
+      const storyId = button.dataset.deleteStoryId;
+      if (storyId === undefined) {
+        return;
+      }
+
+      dispatch({ type: "delete-story", storyId });
+    });
+  });
+
+  app.querySelector<HTMLFormElement>('[data-form="add-story"]')?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const formData = new FormData(form);
+    dispatch({ type: "add-story", title: String(formData.get("title") ?? "") });
+  });
+
+  app.querySelector<HTMLFormElement>('[data-form="edit-story"]')?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const selectedStoryId = appState.readerState.selectedStoryId;
+    if (selectedStoryId.length === 0) {
+      return;
+    }
+
+    const form = event.currentTarget as HTMLFormElement;
+    const formData = new FormData(form);
+    dispatch({
+      type: "update-story-title",
+      storyId: selectedStoryId,
+      title: String(formData.get("title") ?? ""),
+    });
+  });
+
   app.querySelector<HTMLButtonElement>('[data-action="previous"]')?.addEventListener("click", () => {
     dispatch({ type: "previous-page" });
   });
@@ -163,18 +269,29 @@ function render(): void {
   });
 }
 
-function renderStoryButton(story: SocialStory): string {
+function renderStoryRow(story: SocialStory): string {
   const isSelected = story.id === appState.readerState.selectedStoryId;
 
   return `
-    <button
-      type="button"
-      class="story-button"
-      data-story-id="${escapeHtml(story.id)}"
-      aria-pressed="${isSelected ? "true" : "false"}"
-    >
-      ${escapeHtml(story.title)}
-    </button>
+    <div class="story-row">
+      <button
+        type="button"
+        class="story-button"
+        data-story-id="${escapeHtml(story.id)}"
+        aria-pressed="${isSelected ? "true" : "false"}"
+      >
+        ${escapeHtml(story.title)}
+      </button>
+      <button
+        type="button"
+        class="story-delete"
+        data-action="delete-story"
+        data-delete-story-id="${escapeHtml(story.id)}"
+        aria-label="${escapeHtml(story.title)}を削除"
+      >
+        削除
+      </button>
+    </div>
   `;
 }
 

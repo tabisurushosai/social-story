@@ -1,7 +1,7 @@
 # social-story TODO
 - [x] T001: src/popup.ts に popup骨格(ストーリー一覧 + ページ閲覧)を構築
 - [x] T1B: 保存は src/storage.ts の store(get/set/remove)経由に統一し、状態・ロジックは src/core/ に chrome.*/DOM 非依存で分離する(将来PWA移植のため)
-- [ ] T002: ストーリーのCRUDを chrome.storage.local に保存・読込
+- [x] T002: ストーリーのCRUDを chrome.storage.local に保存・読込
 - [ ] T003: ストーリー内ページ(絵文字+短文)のCRUD+並べ替え
 - [ ] T004: 子供モードでページめくり(前へ/次へ)閲覧
 - [ ] T005: プリセット(よくある場面の物語)を内蔵し初回から使える状態に

@@ -21,7 +21,10 @@ export interface AppState {
 export type AppAction =
   | { type: "select-story"; storyId: string }
   | { type: "previous-page" }
-  | { type: "next-page" };
+  | { type: "next-page" }
+  | { type: "add-story"; title: string }
+  | { type: "update-story-title"; storyId: string; title: string }
+  | { type: "delete-story"; storyId: string };
 
 export interface ReaderView {
   stories: SocialStory[];
@@ -57,6 +60,38 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         ...state,
         readerState: goNext(state.stories, state.readerState),
       };
+    case "add-story": {
+      const story = createStory(state.stories, action.title);
+      const stories = [...state.stories, story];
+
+      return {
+        stories,
+        readerState: selectStory(state.readerState, story.id),
+      };
+    }
+    case "update-story-title": {
+      const title = normalizeStoryTitle(action.title);
+      const stories = state.stories.map((story) =>
+        story.id === action.storyId ? { ...story, title } : story,
+      );
+
+      return {
+        ...state,
+        stories,
+      };
+    }
+    case "delete-story": {
+      const stories = state.stories.filter((story) => story.id !== action.storyId);
+      const readerState =
+        state.readerState.selectedStoryId === action.storyId
+          ? createReaderState(stories)
+          : state.readerState;
+
+      return normalizeAppState({
+        stories,
+        readerState,
+      });
+    }
   }
 }
 
@@ -77,8 +112,15 @@ export function createReaderView(state: AppState): ReaderView {
 }
 
 export function normalizeAppState(value: AppState | null): AppState {
-  if (value === null || value.stories.length === 0) {
+  if (value === null) {
     return createInitialAppState();
+  }
+
+  if (value.stories.length === 0) {
+    return {
+      stories: [],
+      readerState: createReaderState([]),
+    };
   }
 
   const selectedStoryExists = value.stories.some((story) => story.id === value.readerState.selectedStoryId);
@@ -99,4 +141,38 @@ export function normalizeAppState(value: AppState | null): AppState {
       pageIndex: Math.min(Math.max(0, value.readerState.pageIndex), lastPageIndex),
     },
   };
+}
+
+function createStory(existingStories: SocialStory[], title: string): SocialStory {
+  const id = createStoryId(existingStories);
+
+  return {
+    id,
+    title: normalizeStoryTitle(title),
+    pages: [
+      {
+        id: `${id}-page-1`,
+        emoji: "📘",
+        text: "あたらしい おはなしです。",
+      },
+    ],
+  };
+}
+
+function createStoryId(existingStories: SocialStory[]): string {
+  const existingIds = new Set(existingStories.map((story) => story.id));
+  let nextNumber = existingStories.length + 1;
+  let id = `story-${nextNumber}`;
+
+  while (existingIds.has(id)) {
+    nextNumber += 1;
+    id = `story-${nextNumber}`;
+  }
+
+  return id;
+}
+
+function normalizeStoryTitle(title: string): string {
+  const trimmedTitle = title.trim();
+  return trimmedTitle.length > 0 ? trimmedTitle : "あたらしいストーリー";
 }
