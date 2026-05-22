@@ -4,7 +4,7 @@ import { createInitialAppState, normalizeAppState, type AppState } from "./appSt
 export const APP_STATE_KEY = "social-story:app-state";
 
 export async function loadAppState(store: Store): Promise<AppState> {
-  const savedState = await store.get<AppState>(APP_STATE_KEY);
+  const savedState = await store.get<unknown>(APP_STATE_KEY);
   return normalizeAppState(savedState);
 }
 

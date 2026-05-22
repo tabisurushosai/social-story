@@ -272,43 +272,45 @@ export function createReaderView(state: AppState): ReaderView {
   };
 }
 
-export function normalizeAppState(value: AppState | null): AppState {
-  if (value === null) {
+export function normalizeAppState(value: unknown): AppState {
+  if (!isRecord(value)) {
     return createInitialAppState();
   }
 
-  if (value.stories.length === 0) {
-    return {
-      stories: [],
-      readerState: createReaderState([]),
-      mode: normalizeAppMode(value.mode),
-      parentPin: normalizeParentPin(value.parentPin),
-    };
-  }
-
+  const stories = normalizeStories(value.stories);
+  const readerState = normalizeReaderState(value.readerState);
   const mode = normalizeAppMode(value.mode);
   const parentPin = normalizeParentPin(value.parentPin);
 
-  const selectedStoryExists = value.stories.some((story) => story.id === value.readerState.selectedStoryId);
-  if (!selectedStoryExists) {
+  if (stories.length === 0) {
     return {
-      stories: value.stories,
-      readerState: createReaderState(value.stories),
+      stories: [],
+      readerState: createReaderState([]),
       mode,
       parentPin,
     };
   }
 
-  const selectedStory = getSelectedStory(value.stories, value.readerState);
+  const selectedStoryExists = stories.some((story) => story.id === readerState.selectedStoryId);
+  if (!selectedStoryExists) {
+    return {
+      stories,
+      readerState: createReaderState(stories),
+      mode,
+      parentPin,
+    };
+  }
+
+  const selectedStory = getSelectedStory(stories, readerState);
   const lastPageIndex = Math.max(0, (selectedStory?.pages.length ?? 1) - 1);
 
   return {
-    stories: value.stories,
+    stories,
     mode,
     parentPin,
     readerState: {
-      selectedStoryId: value.readerState.selectedStoryId,
-      pageIndex: Math.min(Math.max(0, value.readerState.pageIndex), lastPageIndex),
+      selectedStoryId: readerState.selectedStoryId,
+      pageIndex: Math.min(Math.max(0, readerState.pageIndex), lastPageIndex),
     },
   };
 }
@@ -397,4 +399,65 @@ function normalizePageEmoji(emoji: string): string {
 function normalizePageText(text: string): string {
   const trimmedText = text.trim();
   return trimmedText.length > 0 ? trimmedText : "あたらしい ページです。";
+}
+
+function normalizeStories(value: unknown): SocialStory[] {
+  if (!Array.isArray(value)) {
+    return createPresetStories();
+  }
+
+  return value
+    .map(normalizeStory)
+    .filter((story): story is SocialStory => story !== null);
+}
+
+function normalizeStory(value: unknown): SocialStory | null {
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.title !== "string") {
+    return null;
+  }
+
+  const pages = normalizePages(value.pages);
+
+  return {
+    id: value.id,
+    title: normalizeStoryTitle(value.title),
+    pages,
+  };
+}
+
+function normalizePages(value: unknown): StoryPage[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map(normalizePage)
+    .filter((page): page is StoryPage => page !== null);
+}
+
+function normalizePage(value: unknown): StoryPage | null {
+  if (!isRecord(value) || typeof value.id !== "string") {
+    return null;
+  }
+
+  return {
+    id: value.id,
+    emoji: typeof value.emoji === "string" ? normalizePageEmoji(value.emoji) : "📘",
+    text: typeof value.text === "string" ? normalizePageText(value.text) : "あたらしい ページです。",
+  };
+}
+
+function normalizeReaderState(value: unknown): ReaderState {
+  if (!isRecord(value)) {
+    return createReaderState([]);
+  }
+
+  return {
+    selectedStoryId: typeof value.selectedStoryId === "string" ? value.selectedStoryId : "",
+    pageIndex: typeof value.pageIndex === "number" && Number.isFinite(value.pageIndex) ? value.pageIndex : 0,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
