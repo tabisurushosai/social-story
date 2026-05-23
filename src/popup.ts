@@ -123,6 +123,7 @@ function render(): void {
       }
 
       .story-delete,
+      .story-action,
       .form-button {
         border: 2px solid #7ca6a1;
         border-radius: 14px;
@@ -136,6 +137,16 @@ function render(): void {
 
       .story-delete {
         min-width: 48px;
+      }
+
+      .story-actions {
+        display: grid;
+        grid-template-columns: repeat(4, auto);
+        gap: 6px;
+      }
+
+      .story-action {
+        min-width: 42px;
       }
 
       .story-form {
@@ -312,6 +323,7 @@ function render(): void {
         opacity: 0.65;
       }
 
+      .story-action:disabled,
       .page-actions button:disabled {
         color: #7b8991;
         cursor: default;
@@ -422,7 +434,7 @@ function render(): void {
           ${
             view.stories.length === 0
               ? `<p class="empty-note" role="listitem">${t("emptyStoryListMessage")}</p>`
-              : view.stories.map((story) => renderStoryRow(story)).join("")
+              : view.stories.map((story, index) => renderStoryRow(story, index, view)).join("")
           }
         </div>
         ${
@@ -590,6 +602,30 @@ function render(): void {
     });
   });
 
+  app.querySelectorAll<HTMLButtonElement>('[data-action="move-story"]').forEach((button) => {
+    button.addEventListener("click", () => {
+      const storyId = button.dataset.moveStoryId;
+      const direction = button.dataset.direction;
+      if (storyId === undefined || (direction !== "up" && direction !== "down")) {
+        return;
+      }
+
+      dispatch({ type: "move-story", storyId, direction });
+    });
+  });
+
+  app.querySelectorAll<HTMLButtonElement>('[data-action="duplicate-story"]').forEach((button) => {
+    button.addEventListener("click", () => {
+      const storyId = button.dataset.duplicateStoryId;
+      if (storyId === undefined) {
+        return;
+      }
+
+      const storyTitle = appState.stories.find((story) => story.id === storyId)?.title ?? "";
+      dispatch({ type: "duplicate-story", storyId, title: t("duplicatedStoryTitle", [storyTitle]) });
+    });
+  });
+
   app.querySelector<HTMLFormElement>('[data-form="add-story"]')?.addEventListener("submit", (event) => {
     event.preventDefault();
     const form = event.currentTarget as HTMLFormElement;
@@ -711,19 +747,53 @@ function render(): void {
   });
 }
 
-function renderStoryRow(story: SocialStory): string {
+function renderStoryRow(story: SocialStory, index: number, view: ReaderView): string {
   const isSelected = story.id === appState.readerState.selectedStoryId;
-  const deleteButton = appState.mode === "child"
+  const storyActions = appState.mode === "child"
     ? ""
-    : `<button
-        type="button"
-        class="story-delete"
-        data-action="delete-story"
-        data-delete-story-id="${escapeHtml(story.id)}"
-        aria-label="${tAttr("deleteStoryLabel", [story.title])}"
-      >
-        ${t("delete")}
-      </button>`;
+    : `<div class="story-actions">
+        <button
+          type="button"
+          class="story-action"
+          data-action="move-story"
+          data-move-story-id="${escapeHtml(story.id)}"
+          data-direction="up"
+          aria-label="${tAttr("moveStoryUpLabel", [story.title])}"
+          ${index === 0 ? "disabled" : ""}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          class="story-action"
+          data-action="move-story"
+          data-move-story-id="${escapeHtml(story.id)}"
+          data-direction="down"
+          aria-label="${tAttr("moveStoryDownLabel", [story.title])}"
+          ${index === view.stories.length - 1 ? "disabled" : ""}
+        >
+          ↓
+        </button>
+        <button
+          type="button"
+          class="story-action"
+          data-action="duplicate-story"
+          data-duplicate-story-id="${escapeHtml(story.id)}"
+          aria-label="${tAttr("duplicateStoryLabel", [story.title])}"
+          ${view.premium.canAddStory ? "" : "disabled"}
+        >
+          ${t("duplicate")}
+        </button>
+        <button
+          type="button"
+          class="story-delete"
+          data-action="delete-story"
+          data-delete-story-id="${escapeHtml(story.id)}"
+          aria-label="${tAttr("deleteStoryLabel", [story.title])}"
+        >
+          ${t("delete")}
+        </button>
+      </div>`;
 
   return `
     <div class="story-row" role="listitem">
@@ -737,7 +807,7 @@ function renderStoryRow(story: SocialStory): string {
       >
         ${escapeHtml(story.title)}
       </button>
-      ${deleteButton}
+      ${storyActions}
     </div>
   `;
 }

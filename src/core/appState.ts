@@ -41,8 +41,10 @@ export type AppAction =
   | { type: "next-page" }
   | { type: "mark-current-page-read" }
   | { type: "add-story"; title: string }
+  | { type: "duplicate-story"; storyId: string; title: string }
   | { type: "update-story-title"; storyId: string; title: string }
   | { type: "delete-story"; storyId: string }
+  | { type: "move-story"; storyId: string; direction: "up" | "down" }
   | { type: "add-page"; storyId: string; emoji: string; text: string }
   | { type: "update-page"; storyId: string; pageId: string; emoji: string; text: string }
   | { type: "delete-page"; storyId: string; pageId: string }
@@ -194,6 +196,30 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         readPageKeys: state.readPageKeys,
       };
     }
+    case "duplicate-story": {
+      if (!canAddStory(state)) {
+        return state;
+      }
+
+      const sourceIndex = state.stories.findIndex((story) => story.id === action.storyId);
+      const sourceStory = state.stories[sourceIndex];
+      if (sourceStory === undefined) {
+        return state;
+      }
+
+      const story = duplicateStory(state.stories, sourceStory, action.title);
+      const stories = [...state.stories];
+      stories.splice(sourceIndex + 1, 0, story);
+
+      return normalizeAppState({
+        stories,
+        readerState: selectStory(state.readerState, story.id),
+        mode: state.mode,
+        parentPin: state.parentPin,
+        premium: state.premium,
+        readPageKeys: state.readPageKeys,
+      });
+    }
     case "update-story-title": {
       const title = normalizeStoryTitle(action.title);
       const stories = state.stories.map((story) =>
@@ -215,6 +241,34 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       return normalizeAppState({
         stories,
         readerState,
+        mode: state.mode,
+        parentPin: state.parentPin,
+        premium: state.premium,
+        readPageKeys: state.readPageKeys,
+      });
+    }
+    case "move-story": {
+      const fromIndex = state.stories.findIndex((story) => story.id === action.storyId);
+      if (fromIndex === -1) {
+        return state;
+      }
+
+      const toIndex = action.direction === "up" ? fromIndex - 1 : fromIndex + 1;
+      if (toIndex < 0 || toIndex >= state.stories.length) {
+        return state;
+      }
+
+      const stories = [...state.stories];
+      const [story] = stories.splice(fromIndex, 1);
+      if (story === undefined) {
+        return state;
+      }
+
+      stories.splice(toIndex, 0, story);
+
+      return normalizeAppState({
+        stories,
+        readerState: state.readerState,
         mode: state.mode,
         parentPin: state.parentPin,
         premium: state.premium,
@@ -479,6 +533,19 @@ function createStory(existingStories: SocialStory[], title: string): SocialStory
         text: "あたらしい おはなしです。",
       },
     ],
+  };
+}
+
+function duplicateStory(existingStories: SocialStory[], sourceStory: SocialStory, title: string): SocialStory {
+  const id = createStoryId(existingStories);
+
+  return {
+    id,
+    title: normalizeStoryTitle(title),
+    pages: sourceStory.pages.map((page, index) => ({
+      ...page,
+      id: `${id}-page-${index + 1}`,
+    })),
   };
 }
 
