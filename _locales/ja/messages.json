@@ -59,8 +59,14 @@
   "showPage": { "message": "表示" },
   "startTrial": { "message": "7日トライアル" },
   "storyAchievement": { "message": "さいごまで よめました" },
+  "largeText": { "message": "大" },
+  "setLargeTextLabel": { "message": "文字を大きくする" },
+  "setSmallTextLabel": { "message": "文字を小さくする" },
+  "smallText": { "message": "小" },
   "switchToChildModeLabel": { "message": "こどもモードに切り替える" },
   "switchToParentModeLabel": { "message": "保護者モードに切り替える" },
+  "textSizeLabel": { "message": "文字" },
+  "textSizeSwitchLabel": { "message": "文字サイズ切替" },
   "trialUsed": { "message": "トライアル使用済み" },
   "storyListTitle": { "message": "ストーリー一覧" }
 }

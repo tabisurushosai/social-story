@@ -59,8 +59,14 @@
   "showPage": { "message": "Show" },
   "startTrial": { "message": "7-day trial" },
   "storyAchievement": { "message": "You read the whole story" },
+  "largeText": { "message": "Large" },
+  "setLargeTextLabel": { "message": "Use large text" },
+  "setSmallTextLabel": { "message": "Use small text" },
+  "smallText": { "message": "Small" },
   "switchToChildModeLabel": { "message": "Switch to child mode" },
   "switchToParentModeLabel": { "message": "Switch to parent mode" },
+  "textSizeLabel": { "message": "Text" },
+  "textSizeSwitchLabel": { "message": "Text size switch" },
   "trialUsed": { "message": "Trial used" },
   "storyListTitle": { "message": "Stories" }
 }

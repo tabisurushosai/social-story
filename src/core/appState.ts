@@ -20,9 +20,11 @@ export interface AppState {
   parentPin: string;
   premium: PremiumState;
   readPageKeys: string[];
+  textSize: TextSize;
 }
 
 export type AppMode = "child" | "parent";
+export type TextSize = "small" | "large";
 
 export interface PremiumState {
   trialStartedAtMs: number | null;
@@ -33,6 +35,7 @@ export type AppAction =
   | { type: "set-child-mode" }
   | { type: "enter-parent-mode"; pin: string }
   | { type: "update-parent-pin"; pin: string }
+  | { type: "set-text-size"; textSize: TextSize }
   | { type: "start-premium-trial" }
   | { type: "unlock-premium" }
   | { type: "select-story"; storyId: string }
@@ -63,6 +66,7 @@ export interface ReaderView {
   isCurrentPageRead: boolean;
   isSelectedStoryComplete: boolean;
   shouldShowAchievement: boolean;
+  textSize: TextSize;
   premium: PremiumView;
 }
 
@@ -95,6 +99,7 @@ export function createInitialAppState(stories: SocialStory[] = createPresetStori
     parentPin: DEFAULT_PARENT_PIN,
     premium: createInitialPremiumState(),
     readPageKeys: [],
+    textSize: "small",
   };
 }
 
@@ -118,6 +123,11 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
       return {
         ...state,
         parentPin: normalizeParentPin(action.pin),
+      };
+    case "set-text-size":
+      return {
+        ...state,
+        textSize: action.textSize,
       };
     case "start-premium-trial":
       if (state.premium.trialStartedAtMs !== null) {
@@ -194,6 +204,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         parentPin: state.parentPin,
         premium: state.premium,
         readPageKeys: state.readPageKeys,
+        textSize: state.textSize,
       };
     }
     case "duplicate-story": {
@@ -218,6 +229,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         parentPin: state.parentPin,
         premium: state.premium,
         readPageKeys: state.readPageKeys,
+        textSize: state.textSize,
       });
     }
     case "update-story-title": {
@@ -245,6 +257,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         parentPin: state.parentPin,
         premium: state.premium,
         readPageKeys: state.readPageKeys,
+        textSize: state.textSize,
       });
     }
     case "move-story": {
@@ -273,6 +286,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         parentPin: state.parentPin,
         premium: state.premium,
         readPageKeys: state.readPageKeys,
+        textSize: state.textSize,
       });
     }
     case "add-page": {
@@ -301,6 +315,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         parentPin: state.parentPin,
         premium: state.premium,
         readPageKeys: state.readPageKeys,
+        textSize: state.textSize,
       });
     }
     case "update-page": {
@@ -356,6 +371,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         parentPin: state.parentPin,
         premium: state.premium,
         readPageKeys: state.readPageKeys,
+        textSize: state.textSize,
       });
     }
     case "move-page": {
@@ -393,6 +409,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         parentPin: state.parentPin,
         premium: state.premium,
         readPageKeys: state.readPageKeys,
+        textSize: state.textSize,
       });
     }
   }
@@ -425,6 +442,7 @@ export function createReaderView(state: AppState): ReaderView {
     isCurrentPageRead,
     isSelectedStoryComplete,
     shouldShowAchievement: isLastPage && isCurrentPageRead && isSelectedStoryComplete,
+    textSize: state.textSize,
     premium,
   };
 }
@@ -440,6 +458,7 @@ export function normalizeAppState(value: unknown): AppState {
   const parentPin = normalizeParentPin(value.parentPin);
   const premium = normalizePremiumState(value.premium);
   const readPageKeys = normalizeReadPageKeys(value.readPageKeys, stories);
+  const textSize = normalizeTextSize(value.textSize);
 
   if (stories.length === 0) {
     return {
@@ -449,6 +468,7 @@ export function normalizeAppState(value: unknown): AppState {
       parentPin,
       premium,
       readPageKeys: [],
+      textSize,
     };
   }
 
@@ -461,6 +481,7 @@ export function normalizeAppState(value: unknown): AppState {
       parentPin,
       premium,
       readPageKeys,
+      textSize,
     };
   }
 
@@ -473,6 +494,7 @@ export function normalizeAppState(value: unknown): AppState {
     parentPin,
     premium,
     readPageKeys,
+    textSize,
     readerState: {
       selectedStoryId: readerState.selectedStoryId,
       pageIndex: Math.min(Math.max(0, readerState.pageIndex), lastPageIndex),
@@ -594,6 +616,10 @@ function normalizeStoryTitle(title: string): string {
 
 function normalizeAppMode(mode: unknown): AppMode {
   return mode === "parent" ? "parent" : "child";
+}
+
+function normalizeTextSize(textSize: unknown): TextSize {
+  return textSize === "large" ? "large" : "small";
 }
 
 export function isParentPinMatch(state: AppState, pin: string): boolean {

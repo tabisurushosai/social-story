@@ -67,6 +67,20 @@ function render(): void {
         gap: 8px;
       }
 
+      .text-size-switch {
+        display: grid;
+        grid-template-columns: auto 1fr 1fr;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .text-size-label {
+        color: #37545a;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+
       .mode-button {
         border: 2px solid #7ca6a1;
         border-radius: 16px;
@@ -79,10 +93,43 @@ function render(): void {
         padding: 10px 12px;
       }
 
+      .text-size-button {
+        border: 2px solid #7ca6a1;
+        border-radius: 14px;
+        background: #ffffff;
+        color: #263238;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 700;
+        min-height: 42px;
+        padding: 9px 11px;
+      }
+
       .mode-button[aria-pressed="true"] {
         border-color: #2f7a78;
         background: #dff4ef;
         font-weight: 700;
+      }
+
+      .text-size-button[aria-pressed="true"] {
+        border-color: #2f7a78;
+        background: #dff4ef;
+      }
+
+      .shell[data-text-size="small"] {
+        --story-title-size: 17px;
+        --page-text-size: 18px;
+        --child-page-text-size: 22px;
+        --reader-button-size: 16px;
+        --read-confirm-size: 18px;
+      }
+
+      .shell[data-text-size="large"] {
+        --story-title-size: 21px;
+        --page-text-size: 23px;
+        --child-page-text-size: 30px;
+        --reader-button-size: 19px;
+        --read-confirm-size: 22px;
       }
 
       .section-title {
@@ -227,7 +274,7 @@ function render(): void {
       .story-title {
         margin: 0 0 12px;
         color: #37545a;
-        font-size: 17px;
+        font-size: var(--story-title-size);
         line-height: 1.35;
       }
 
@@ -246,14 +293,14 @@ function render(): void {
       .page-text {
         min-height: 54px;
         margin: 8px 0 14px;
-        font-size: 18px;
+        font-size: var(--page-text-size);
         line-height: 1.45;
         text-align: center;
       }
 
       .child-reader .page-text {
         color: #263238;
-        font-size: 22px;
+        font-size: var(--child-page-text-size);
         font-weight: 700;
       }
 
@@ -265,7 +312,7 @@ function render(): void {
         color: #263238;
         cursor: pointer;
         font: inherit;
-        font-size: 18px;
+        font-size: var(--read-confirm-size);
         font-weight: 700;
         min-height: 52px;
         padding: 12px 14px;
@@ -312,6 +359,7 @@ function render(): void {
         color: #263238;
         cursor: pointer;
         font: inherit;
+        font-size: var(--reader-button-size);
         font-weight: 700;
         min-height: 46px;
         padding: 10px 12px;
@@ -388,7 +436,7 @@ function render(): void {
         opacity: 0.65;
       }
     </style>
-    <main class="shell">
+    <main class="shell" data-text-size="${view.textSize}">
       <nav class="mode-switch" aria-label="${tAttr("modeSwitchLabel")}">
         <button
           type="button"
@@ -409,6 +457,27 @@ function render(): void {
           ${t("parentMode")}
         </button>
       </nav>
+      <section class="text-size-switch" aria-label="${tAttr("textSizeSwitchLabel")}">
+        <span class="text-size-label">${t("textSizeLabel")}</span>
+        <button
+          type="button"
+          class="text-size-button"
+          data-text-size="small"
+          aria-pressed="${view.textSize === "small" ? "true" : "false"}"
+          aria-label="${tAttr("setSmallTextLabel")}"
+        >
+          ${t("smallText")}
+        </button>
+        <button
+          type="button"
+          class="text-size-button"
+          data-text-size="large"
+          aria-pressed="${view.textSize === "large" ? "true" : "false"}"
+          aria-label="${tAttr("setLargeTextLabel")}"
+        >
+          ${t("largeText")}
+        </button>
+      </section>
       ${
         view.isChildMode
           ? ""
@@ -561,6 +630,17 @@ function render(): void {
       }
 
       dispatch({ type: "enter-parent-mode", pin });
+    });
+  });
+
+  app.querySelectorAll<HTMLButtonElement>("[data-text-size]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const textSize = button.dataset.textSize;
+      if (textSize !== "small" && textSize !== "large") {
+        return;
+      }
+
+      dispatch({ type: "set-text-size", textSize });
     });
   });
 
