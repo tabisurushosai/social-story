@@ -33,6 +33,11 @@ function render(): void {
         box-sizing: border-box;
       }
 
+      *:focus-visible {
+        outline: 3px solid #005fcc;
+        outline-offset: 3px;
+      }
+
       body {
         margin: 0;
         background:
@@ -44,6 +49,18 @@ function render(): void {
         gap: 14px;
       }
 
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
       .mode-switch {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -51,10 +68,10 @@ function render(): void {
       }
 
       .mode-button {
-        border: 2px solid #bed6d2;
+        border: 2px solid #7ca6a1;
         border-radius: 16px;
         background: #ffffff;
-        box-shadow: 0 2px 0 #d7ebe7;
+        box-shadow: 0 2px 0 #b7d9d3;
         color: #263238;
         cursor: pointer;
         font: inherit;
@@ -88,7 +105,7 @@ function render(): void {
 
       .story-button {
         width: 100%;
-        border: 2px solid #d7e4e7;
+        border: 2px solid #8ca7ad;
         border-radius: 16px;
         background: #ffffff;
         color: #263238;
@@ -107,7 +124,7 @@ function render(): void {
 
       .story-delete,
       .form-button {
-        border: 2px solid #bed6d2;
+        border: 2px solid #7ca6a1;
         border-radius: 14px;
         background: #ffffff;
         color: #263238;
@@ -173,7 +190,7 @@ function render(): void {
       .pin-input,
       .page-input {
         min-width: 0;
-        border: 2px solid #bed6d2;
+        border: 2px solid #7ca6a1;
         border-radius: 14px;
         color: #263238;
         font: inherit;
@@ -182,7 +199,7 @@ function render(): void {
       }
 
       .reader {
-        border: 2px solid #ffd6a8;
+        border: 2px solid #c8822c;
         border-radius: 22px;
         background: #ffffff;
         box-shadow: 0 6px 0 #ffe7c8;
@@ -237,7 +254,7 @@ function render(): void {
       }
 
       .reader-controls button {
-        border: 2px solid #f3bf79;
+        border: 2px solid #9f651e;
         border-radius: 16px;
         background: #fff4df;
         color: #263238;
@@ -291,7 +308,7 @@ function render(): void {
       }
 
       .premium-link {
-        border: 2px solid #bed6d2;
+        border: 2px solid #7ca6a1;
         border-radius: 14px;
         background: #ffffff;
         color: #263238;
@@ -317,6 +334,7 @@ function render(): void {
           class="mode-button"
           data-mode="child"
           aria-pressed="${view.mode === "child" ? "true" : "false"}"
+          aria-label="${tAttr("switchToChildModeLabel")}"
         >
           ${t("childMode")}
         </button>
@@ -325,6 +343,7 @@ function render(): void {
           class="mode-button"
           data-mode="parent"
           aria-pressed="${view.mode === "parent" ? "true" : "false"}"
+          aria-label="${tAttr("switchToParentModeLabel")}"
         >
           ${t("parentMode")}
         </button>
@@ -350,7 +369,7 @@ function render(): void {
       ${view.isChildMode ? "" : renderPremiumPanel(view)}
       <section aria-labelledby="story-list-title">
         <h2 class="section-title" id="story-list-title">${t("storyListTitle")}</h2>
-        <div class="story-list">
+        <div class="story-list" role="list">
           ${view.stories.map((story) => renderStoryRow(story)).join("")}
         </div>
         ${
@@ -396,15 +415,35 @@ function render(): void {
         }
       </section>
       ${view.isChildMode ? "" : renderPageEditor(view.selectedStory, view)}
-      <section class="reader ${view.isChildMode ? "child-reader" : ""}" aria-live="polite">
-        <h2 class="story-title">${escapeHtml(view.selectedStory?.title ?? t("emptyStoryTitle"))}</h2>
+      <section
+        class="reader ${view.isChildMode ? "child-reader" : ""}"
+        aria-labelledby="reader-title"
+        aria-describedby="reader-page-text reader-page-count"
+        aria-live="polite"
+      >
+        <h2 class="story-title" id="reader-title">${escapeHtml(view.selectedStory?.title ?? t("emptyStoryTitle"))}</h2>
         <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
-        <p class="page-text">${escapeHtml(view.currentPage?.text ?? t("emptyStoryText"))}</p>
+        <p class="page-text" id="reader-page-text">${escapeHtml(view.currentPage?.text ?? t("emptyStoryText"))}</p>
         <div class="reader-controls">
-          <button type="button" data-action="previous" ${view.canGoPrevious ? "" : "disabled"}>${t("previousPage")}</button>
-          <span class="page-count">${view.pageLabel}</span>
-          <button type="button" data-action="next" ${view.canGoNext ? "" : "disabled"}>${t("nextPage")}</button>
+          <button
+            type="button"
+            data-action="previous"
+            aria-label="${tAttr("previousPageLabel")}"
+            ${view.canGoPrevious ? "" : "disabled"}
+          >
+            ${t("previousPage")}
+          </button>
+          <span class="page-count" id="reader-page-count" role="status">${view.pageLabel}</span>
+          <button
+            type="button"
+            data-action="next"
+            aria-label="${tAttr("nextPageLabel")}"
+            ${view.canGoNext ? "" : "disabled"}
+          >
+            ${t("nextPage")}
+          </button>
         </div>
+        <p class="sr-only">${t("readerKeyboardHelp")}</p>
       </section>
     </main>
   `;
@@ -600,12 +639,14 @@ function renderStoryRow(story: SocialStory): string {
       </button>`;
 
   return `
-    <div class="story-row">
+    <div class="story-row" role="listitem">
       <button
         type="button"
         class="story-button"
         data-story-id="${escapeHtml(story.id)}"
         aria-pressed="${isSelected ? "true" : "false"}"
+        aria-current="${isSelected ? "true" : "false"}"
+        aria-label="${tAttr("selectStoryLabel", [story.title])}"
       >
         ${escapeHtml(story.title)}
       </button>
@@ -653,7 +694,7 @@ function renderPageEditor(story: SocialStory | null, view: ReaderView): string {
   return `
     <section class="page-editor" aria-labelledby="page-editor-title">
       <h2 class="section-title" id="page-editor-title">${t("pageEditorTitle")}</h2>
-      <div class="page-editor-list">
+      <div class="page-editor-list" role="list">
         ${story.pages.map((page, index) => renderPageEditorRow(page, index, story.pages.length, view)).join("")}
       </div>
       <form class="story-form" data-form="add-page">
@@ -700,7 +741,13 @@ function renderPageEditorRow(
   const isCurrent = index === appState.readerState.pageIndex;
 
   return `
-    <form class="page-editor-row" data-form="edit-page" data-page-id="${escapeHtml(page.id)}">
+    <form
+      class="page-editor-row"
+      data-form="edit-page"
+      data-page-id="${escapeHtml(page.id)}"
+      role="listitem"
+      aria-label="${tAttr("pageEditorRowLabel", [String(index + 1)])}"
+    >
       <div class="page-form-row">
         <input
           class="page-input"
@@ -776,6 +823,44 @@ function dispatch(action: AppAction): void {
   render();
 }
 
+function handleReaderKeyboard(event: KeyboardEvent): void {
+  if (isTextEntryTarget(event.target)) {
+    return;
+  }
+
+  if (event.key === "ArrowLeft" || event.key === "PageUp") {
+    if (!createReaderView(appState).canGoPrevious) {
+      return;
+    }
+
+    event.preventDefault();
+    dispatch({ type: "previous-page" });
+    return;
+  }
+
+  if (event.key === "ArrowRight" || event.key === "PageDown" || event.key === " ") {
+    if (!createReaderView(appState).canGoNext) {
+      return;
+    }
+
+    event.preventDefault();
+    dispatch({ type: "next-page" });
+  }
+}
+
+function isTextEntryTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    target.isContentEditable
+  );
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -804,6 +889,7 @@ async function start(): Promise<void> {
   }
 
   appState = await loadAppState(store);
+  document.addEventListener("keydown", handleReaderKeyboard);
   render();
 }
 
