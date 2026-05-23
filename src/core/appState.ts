@@ -19,6 +19,7 @@ export interface AppState {
   mode: AppMode;
   parentPin: string;
   premium: PremiumState;
+  readPageKeys: string[];
 }
 
 export type AppMode = "child" | "parent";
@@ -38,6 +39,7 @@ export type AppAction =
   | { type: "select-page"; pageIndex: number }
   | { type: "previous-page" }
   | { type: "next-page" }
+  | { type: "mark-current-page-read" }
   | { type: "add-story"; title: string }
   | { type: "update-story-title"; storyId: string; title: string }
   | { type: "delete-story"; storyId: string }
@@ -56,6 +58,9 @@ export interface ReaderView {
   pageLabel: string;
   canGoPrevious: boolean;
   canGoNext: boolean;
+  isCurrentPageRead: boolean;
+  isSelectedStoryComplete: boolean;
+  shouldShowAchievement: boolean;
   premium: PremiumView;
 }
 
@@ -87,6 +92,7 @@ export function createInitialAppState(stories: SocialStory[] = createPresetStori
     mode: "child",
     parentPin: DEFAULT_PARENT_PIN,
     premium: createInitialPremiumState(),
+    readPageKeys: [],
   };
 }
 
@@ -154,6 +160,23 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         ...state,
         readerState: goNext(state.stories, state.readerState),
       };
+    case "mark-current-page-read": {
+      const selectedStory = getSelectedStory(state.stories, state.readerState);
+      const currentPage = getCurrentPage(state.stories, state.readerState);
+      if (selectedStory === null || currentPage === null) {
+        return state;
+      }
+
+      const readPageKey = createReadPageKey(selectedStory.id, currentPage.id);
+      if (state.readPageKeys.includes(readPageKey)) {
+        return state;
+      }
+
+      return normalizeAppState({
+        ...state,
+        readPageKeys: [...state.readPageKeys, readPageKey],
+      });
+    }
     case "add-story": {
       if (!canAddStory(state)) {
         return state;
@@ -168,6 +191,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         mode: state.mode,
         parentPin: state.parentPin,
         premium: state.premium,
+        readPageKeys: state.readPageKeys,
       };
     }
     case "update-story-title": {
@@ -194,6 +218,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         mode: state.mode,
         parentPin: state.parentPin,
         premium: state.premium,
+        readPageKeys: state.readPageKeys,
       });
     }
     case "add-page": {
@@ -221,6 +246,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         mode: state.mode,
         parentPin: state.parentPin,
         premium: state.premium,
+        readPageKeys: state.readPageKeys,
       });
     }
     case "update-page": {
@@ -275,6 +301,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         mode: state.mode,
         parentPin: state.parentPin,
         premium: state.premium,
+        readPageKeys: state.readPageKeys,
       });
     }
     case "move-page": {
@@ -311,6 +338,7 @@ export function reduceAppState(state: AppState, action: AppAction): AppState {
         mode: state.mode,
         parentPin: state.parentPin,
         premium: state.premium,
+        readPageKeys: state.readPageKeys,
       });
     }
   }
@@ -321,6 +349,14 @@ export function createReaderView(state: AppState): ReaderView {
   const currentPage = getCurrentPage(state.stories, state.readerState);
   const pageCount = selectedStory?.pages.length ?? 0;
   const premium = createPremiumView(state);
+  const readPageKeys = new Set(state.readPageKeys);
+  const isCurrentPageRead =
+    selectedStory !== null && currentPage !== null && readPageKeys.has(createReadPageKey(selectedStory.id, currentPage.id));
+  const isSelectedStoryComplete =
+    selectedStory !== null &&
+    selectedStory.pages.length > 0 &&
+    selectedStory.pages.every((page) => readPageKeys.has(createReadPageKey(selectedStory.id, page.id)));
+  const isLastPage = selectedStory !== null && state.readerState.pageIndex === selectedStory.pages.length - 1;
 
   return {
     stories: state.stories,
@@ -332,6 +368,9 @@ export function createReaderView(state: AppState): ReaderView {
     pageLabel: pageCount === 0 ? "0 / 0" : `${state.readerState.pageIndex + 1} / ${pageCount}`,
     canGoPrevious: canGoPrevious(state.readerState),
     canGoNext: canGoNext(state.stories, state.readerState),
+    isCurrentPageRead,
+    isSelectedStoryComplete,
+    shouldShowAchievement: isLastPage && isCurrentPageRead && isSelectedStoryComplete,
     premium,
   };
 }
@@ -346,6 +385,7 @@ export function normalizeAppState(value: unknown): AppState {
   const mode = normalizeAppMode(value.mode);
   const parentPin = normalizeParentPin(value.parentPin);
   const premium = normalizePremiumState(value.premium);
+  const readPageKeys = normalizeReadPageKeys(value.readPageKeys, stories);
 
   if (stories.length === 0) {
     return {
@@ -354,6 +394,7 @@ export function normalizeAppState(value: unknown): AppState {
       mode,
       parentPin,
       premium,
+      readPageKeys: [],
     };
   }
 
@@ -365,6 +406,7 @@ export function normalizeAppState(value: unknown): AppState {
       mode,
       parentPin,
       premium,
+      readPageKeys,
     };
   }
 
@@ -376,6 +418,7 @@ export function normalizeAppState(value: unknown): AppState {
     mode,
     parentPin,
     premium,
+    readPageKeys,
     readerState: {
       selectedStoryId: readerState.selectedStoryId,
       pageIndex: Math.min(Math.max(0, readerState.pageIndex), lastPageIndex),
@@ -599,6 +642,33 @@ function normalizePremiumState(value: unknown): PremiumState {
         : null,
     isPremiumUnlocked: value.isPremiumUnlocked === true,
   };
+}
+
+function normalizeReadPageKeys(value: unknown, stories: SocialStory[]): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const validPageKeys = new Set(
+    stories.flatMap((story) => story.pages.map((page) => createReadPageKey(story.id, page.id))),
+  );
+  const usedPageKeys = new Set<string>();
+  const readPageKeys: string[] = [];
+
+  value.forEach((pageKey) => {
+    if (typeof pageKey !== "string" || !validPageKeys.has(pageKey) || usedPageKeys.has(pageKey)) {
+      return;
+    }
+
+    usedPageKeys.add(pageKey);
+    readPageKeys.push(pageKey);
+  });
+
+  return readPageKeys;
+}
+
+function createReadPageKey(storyId: string, pageId: string): string {
+  return `${storyId}:${pageId}`;
 }
 
 function getTrialDaysRemaining(premium: PremiumState): number {

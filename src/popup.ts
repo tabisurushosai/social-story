@@ -246,6 +246,47 @@ function render(): void {
         font-weight: 700;
       }
 
+      .read-confirm {
+        border: 2px solid #2f7a78;
+        border-radius: 18px;
+        background: #dff4ef;
+        box-shadow: 0 4px 0 #a8d5ce;
+        color: #263238;
+        cursor: pointer;
+        font: inherit;
+        font-size: 18px;
+        font-weight: 700;
+        min-height: 52px;
+        padding: 12px 14px;
+        width: 100%;
+      }
+
+      .read-confirm[aria-pressed="true"] {
+        background: #f8fff7;
+        border-color: #4f8d36;
+        box-shadow: 0 4px 0 #cbe8bd;
+      }
+
+      .achievement {
+        border: 2px solid #c8822c;
+        border-radius: 18px;
+        background: #fff4df;
+        color: #263238;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.4;
+        margin: 0;
+        padding: 12px;
+        text-align: center;
+      }
+
+      .achievement-mark {
+        display: block;
+        font-size: 38px;
+        line-height: 1.1;
+        margin-bottom: 4px;
+      }
+
       .reader-controls {
         display: grid;
         grid-template-columns: 1fr auto 1fr;
@@ -436,6 +477,27 @@ function render(): void {
         <h2 class="story-title" id="reader-title">${escapeHtml(view.selectedStory?.title ?? t("emptyStoryTitle"))}</h2>
         <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
         <p class="page-text" id="reader-page-text">${escapeHtml(view.currentPage?.text ?? t("emptyStoryText"))}</p>
+        ${
+          view.currentPage === null
+            ? ""
+            : `<button
+                type="button"
+                class="read-confirm"
+                data-action="mark-read"
+                aria-pressed="${view.isCurrentPageRead ? "true" : "false"}"
+                aria-label="${tAttr(view.isCurrentPageRead ? "pageReadDoneLabel" : "markPageReadLabel")}"
+              >
+                ${view.isCurrentPageRead ? t("pageReadDone") : t("markPageRead")}
+              </button>`
+        }
+        ${
+          view.shouldShowAchievement
+            ? `<p class="achievement" role="status">
+                <span class="achievement-mark" aria-hidden="true">✨</span>
+                ${t("storyAchievement")}
+              </p>`
+            : ""
+        }
         <div class="reader-controls">
           <button
             type="button"
@@ -642,6 +704,10 @@ function render(): void {
 
   app.querySelector<HTMLButtonElement>('[data-action="next"]')?.addEventListener("click", () => {
     dispatch({ type: "next-page" });
+  });
+
+  app.querySelector<HTMLButtonElement>('[data-action="mark-read"]')?.addEventListener("click", () => {
+    dispatch({ type: "mark-current-page-read" });
   });
 }
 
