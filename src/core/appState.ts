@@ -514,9 +514,18 @@ function normalizeStories(value: unknown): SocialStory[] {
     return createPresetStories();
   }
 
+  const usedIds = new Set<string>();
+
   return value
     .map(normalizeStory)
-    .filter((story): story is SocialStory => story !== null);
+    .filter((story): story is SocialStory => {
+      if (story === null || story.id.length === 0 || usedIds.has(story.id)) {
+        return false;
+      }
+
+      usedIds.add(story.id);
+      return true;
+    });
 }
 
 function normalizeStory(value: unknown): SocialStory | null {
@@ -538,9 +547,18 @@ function normalizePages(value: unknown): StoryPage[] {
     return [];
   }
 
+  const usedIds = new Set<string>();
+
   return value
     .map(normalizePage)
-    .filter((page): page is StoryPage => page !== null);
+    .filter((page): page is StoryPage => {
+      if (page === null || page.id.length === 0 || usedIds.has(page.id)) {
+        return false;
+      }
+
+      usedIds.add(page.id);
+      return true;
+    });
 }
 
 function normalizePage(value: unknown): StoryPage | null {
@@ -562,7 +580,10 @@ function normalizeReaderState(value: unknown): ReaderState {
 
   return {
     selectedStoryId: typeof value.selectedStoryId === "string" ? value.selectedStoryId : "",
-    pageIndex: typeof value.pageIndex === "number" && Number.isFinite(value.pageIndex) ? value.pageIndex : 0,
+    pageIndex:
+      typeof value.pageIndex === "number" && Number.isFinite(value.pageIndex) && Number.isInteger(value.pageIndex)
+        ? value.pageIndex
+        : 0,
   };
 }
 

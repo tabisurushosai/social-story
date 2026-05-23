@@ -7,20 +7,42 @@ export interface Store {
 }
 export const store: Store = {
   get<T>(key: string): Promise<T | null> {
-    return new Promise<T | null>((resolve) => {
+    return new Promise<T | null>((resolve, reject) => {
       chrome.storage.local.get(key, (items: Record<string, unknown>) => {
+        const error = chrome.runtime.lastError;
+        if (error !== undefined) {
+          reject(new Error(error.message));
+          return;
+        }
+
         resolve((items[key] as T | undefined) ?? null);
       });
     });
   },
   set<T>(key: string, value: T): Promise<void> {
-    return new Promise<void>((resolve) => {
-      chrome.storage.local.set({ [key]: value }, () => resolve());
+    return new Promise<void>((resolve, reject) => {
+      chrome.storage.local.set({ [key]: value }, () => {
+        const error = chrome.runtime.lastError;
+        if (error !== undefined) {
+          reject(new Error(error.message));
+          return;
+        }
+
+        resolve();
+      });
     });
   },
   remove(key: string): Promise<void> {
-    return new Promise<void>((resolve) => {
-      chrome.storage.local.remove(key, () => resolve());
+    return new Promise<void>((resolve, reject) => {
+      chrome.storage.local.remove(key, () => {
+        const error = chrome.runtime.lastError;
+        if (error !== undefined) {
+          reject(new Error(error.message));
+          return;
+        }
+
+        resolve();
+      });
     });
   },
 };
