@@ -25,8 +25,8 @@ function render(): void {
   app.innerHTML = `
     <style>
       :root {
-        color: #182026;
-        background: #ffffff;
+        color: #263238;
+        background: #fff9f0;
       }
 
       * {
@@ -35,199 +35,217 @@ function render(): void {
 
       body {
         margin: 0;
+        background:
+          linear-gradient(180deg, #fff9f0 0%, #eef8f5 100%);
       }
 
       .shell {
         display: grid;
-        gap: 12px;
+        gap: 14px;
       }
 
       .mode-switch {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 6px;
+        gap: 8px;
       }
 
       .mode-button {
-        border: 1px solid #aab7bf;
-        border-radius: 8px;
+        border: 2px solid #bed6d2;
+        border-radius: 16px;
         background: #ffffff;
-        color: #182026;
+        box-shadow: 0 2px 0 #d7ebe7;
+        color: #263238;
         cursor: pointer;
         font: inherit;
-        padding: 8px;
+        min-height: 44px;
+        padding: 10px 12px;
       }
 
       .mode-button[aria-pressed="true"] {
-        border-color: #2f6f73;
-        background: #e8f4f2;
+        border-color: #2f7a78;
+        background: #dff4ef;
         font-weight: 700;
       }
 
       .section-title {
-        margin: 0 0 6px;
-        font-size: 13px;
+        margin: 0 0 8px;
+        color: #37545a;
+        font-size: 14px;
         font-weight: 700;
       }
 
       .story-list {
         display: grid;
-        gap: 6px;
+        gap: 8px;
       }
 
       .story-row {
         display: grid;
         grid-template-columns: 1fr auto;
-        gap: 6px;
+        gap: 8px;
       }
 
       .story-button {
         width: 100%;
-        border: 1px solid #cbd5dc;
-        border-radius: 8px;
-        background: #f7fafc;
-        color: #182026;
+        border: 2px solid #d7e4e7;
+        border-radius: 16px;
+        background: #ffffff;
+        color: #263238;
         cursor: pointer;
         font: inherit;
-        padding: 8px 10px;
+        min-height: 46px;
+        padding: 11px 12px;
         text-align: left;
       }
 
       .story-button[aria-pressed="true"] {
-        border-color: #2f6f73;
-        background: #e8f4f2;
+        border-color: #2f7a78;
+        background: #dff4ef;
         font-weight: 700;
       }
 
       .story-delete,
       .form-button {
-        border: 1px solid #aab7bf;
-        border-radius: 8px;
+        border: 2px solid #bed6d2;
+        border-radius: 14px;
         background: #ffffff;
-        color: #182026;
+        color: #263238;
         cursor: pointer;
         font: inherit;
-        padding: 7px 8px;
+        min-height: 42px;
+        padding: 9px 11px;
       }
 
       .story-delete {
-        min-width: 42px;
+        min-width: 48px;
       }
 
       .story-form {
         display: grid;
-        gap: 6px;
-        margin-top: 10px;
+        gap: 8px;
+        margin-top: 12px;
       }
 
       .pin-form {
         display: grid;
-        gap: 6px;
+        gap: 8px;
       }
 
       .page-editor {
         display: grid;
-        gap: 8px;
+        gap: 10px;
       }
 
       .page-editor-list {
         display: grid;
-        gap: 8px;
+        gap: 10px;
       }
 
       .page-editor-row {
-        border: 1px solid #d7e0e5;
-        border-radius: 8px;
+        border: 2px solid #e4d9f2;
+        border-radius: 16px;
+        background: #fffafd;
         display: grid;
-        gap: 6px;
-        padding: 8px;
+        gap: 8px;
+        padding: 10px;
       }
 
       .story-form-row {
         display: grid;
         grid-template-columns: 1fr auto;
-        gap: 6px;
+        gap: 8px;
       }
 
       .page-form-row {
         display: grid;
-        grid-template-columns: 46px 1fr auto;
-        gap: 6px;
+        grid-template-columns: 54px 1fr auto;
+        gap: 8px;
       }
 
       .page-actions {
         display: grid;
         grid-template-columns: repeat(3, auto) 1fr;
-        gap: 6px;
+        gap: 8px;
       }
 
       .story-input,
       .pin-input,
       .page-input {
         min-width: 0;
-        border: 1px solid #aab7bf;
-        border-radius: 8px;
-        color: #182026;
+        border: 2px solid #bed6d2;
+        border-radius: 14px;
+        color: #263238;
         font: inherit;
-        padding: 7px 8px;
+        min-height: 42px;
+        padding: 9px 10px;
       }
 
       .reader {
-        border: 1px solid #cbd5dc;
-        border-radius: 8px;
-        padding: 12px;
+        border: 2px solid #ffd6a8;
+        border-radius: 22px;
+        background: #ffffff;
+        box-shadow: 0 6px 0 #ffe7c8;
+        padding: 14px;
       }
 
       .reader.child-reader {
         display: grid;
-        gap: 10px;
-        min-height: 220px;
+        gap: 14px;
+        min-height: 260px;
+        padding: 18px 14px 16px;
       }
 
       .story-title {
-        margin: 0 0 10px;
-        font-size: 16px;
+        margin: 0 0 12px;
+        color: #37545a;
+        font-size: 17px;
+        line-height: 1.35;
       }
 
       .page-emoji {
         display: grid;
-        min-height: 88px;
+        min-height: 104px;
         place-items: center;
-        font-size: 56px;
+        font-size: 68px;
       }
 
       .child-reader .page-emoji {
-        min-height: 112px;
-        font-size: 72px;
+        min-height: 136px;
+        font-size: 96px;
       }
 
       .page-text {
-        min-height: 48px;
-        margin: 8px 0 12px;
+        min-height: 54px;
+        margin: 8px 0 14px;
         font-size: 18px;
         line-height: 1.45;
         text-align: center;
       }
 
       .child-reader .page-text {
-        font-size: 20px;
+        color: #263238;
+        font-size: 22px;
+        font-weight: 700;
       }
 
       .reader-controls {
         display: grid;
         grid-template-columns: 1fr auto 1fr;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
       }
 
       .reader-controls button {
-        border: 1px solid #aab7bf;
-        border-radius: 8px;
-        background: #ffffff;
-        color: #182026;
+        border: 2px solid #f3bf79;
+        border-radius: 16px;
+        background: #fff4df;
+        color: #263238;
         cursor: pointer;
         font: inherit;
-        padding: 7px 8px;
+        font-weight: 700;
+        min-height: 46px;
+        padding: 10px 12px;
       }
 
       .reader-controls button:disabled {
@@ -244,16 +262,18 @@ function render(): void {
 
       .page-count {
         color: #52616a;
-        font-size: 12px;
+        font-size: 13px;
+        font-weight: 700;
         white-space: nowrap;
       }
 
       .premium-panel {
-        border: 1px solid #d7e0e5;
-        border-radius: 8px;
+        border: 2px solid #d7e0e5;
+        border-radius: 16px;
+        background: #f8fcff;
         display: grid;
-        gap: 8px;
-        padding: 10px;
+        gap: 10px;
+        padding: 12px;
       }
 
       .premium-status,
@@ -267,16 +287,18 @@ function render(): void {
       .premium-actions {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 6px;
+        gap: 8px;
       }
 
       .premium-link {
-        border: 1px solid #aab7bf;
-        border-radius: 8px;
-        color: #182026;
+        border: 2px solid #bed6d2;
+        border-radius: 14px;
+        background: #ffffff;
+        color: #263238;
         display: inline-block;
         font: inherit;
-        padding: 7px 8px;
+        min-height: 42px;
+        padding: 9px 11px;
         text-align: center;
         text-decoration: none;
       }
