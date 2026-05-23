@@ -294,11 +294,19 @@ function render(): void {
       }
 
       .premium-status,
-      .limit-note {
+      .limit-note,
+      .empty-note {
         color: #52616a;
         font-size: 12px;
         line-height: 1.4;
         margin: 0;
+      }
+
+      .empty-note {
+        border: 2px dashed #aac7c2;
+        border-radius: 16px;
+        background: #ffffff;
+        padding: 12px;
       }
 
       .premium-actions {
@@ -370,7 +378,11 @@ function render(): void {
       <section aria-labelledby="story-list-title">
         <h2 class="section-title" id="story-list-title">${t("storyListTitle")}</h2>
         <div class="story-list" role="list">
-          ${view.stories.map((story) => renderStoryRow(story)).join("")}
+          ${
+            view.stories.length === 0
+              ? `<p class="empty-note" role="listitem">${t("emptyStoryListMessage")}</p>`
+              : view.stories.map((story) => renderStoryRow(story)).join("")
+          }
         </div>
         ${
           view.isChildMode
@@ -507,6 +519,11 @@ function render(): void {
         return;
       }
 
+      const storyTitle = appState.stories.find((story) => story.id === storyId)?.title ?? "";
+      if (!window.confirm(t("confirmDeleteStory", [storyTitle]))) {
+        return;
+      }
+
       dispatch({ type: "delete-story", storyId });
     });
   });
@@ -591,6 +608,10 @@ function render(): void {
       const pageId = button.dataset.pageId;
       const selectedStoryId = appState.readerState.selectedStoryId;
       if (pageId === undefined || selectedStoryId.length === 0) {
+        return;
+      }
+
+      if (!window.confirm(t("confirmDeletePage"))) {
         return;
       }
 
@@ -695,7 +716,11 @@ function renderPageEditor(story: SocialStory | null, view: ReaderView): string {
     <section class="page-editor" aria-labelledby="page-editor-title">
       <h2 class="section-title" id="page-editor-title">${t("pageEditorTitle")}</h2>
       <div class="page-editor-list" role="list">
-        ${story.pages.map((page, index) => renderPageEditorRow(page, index, story.pages.length, view)).join("")}
+        ${
+          story.pages.length === 0
+            ? `<p class="empty-note" role="listitem">${t("emptyPageListMessage")}</p>`
+            : story.pages.map((page, index) => renderPageEditorRow(page, index, story.pages.length, view)).join("")
+        }
       </div>
       <form class="story-form" data-form="add-page">
         <div class="page-form-row">
