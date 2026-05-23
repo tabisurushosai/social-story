@@ -271,6 +271,21 @@ function render(): void {
         padding: 18px 14px 16px;
       }
 
+      .reader-swipe-area {
+        border-radius: 18px;
+        display: grid;
+        gap: 8px;
+        touch-action: pan-y;
+        user-select: none;
+      }
+
+      .child-reader .reader-swipe-area {
+        background:
+          linear-gradient(90deg, #f3fbff 0%, #ffffff 26%, #ffffff 74%, #fff7e9 100%);
+        border: 2px dashed #b7d9d3;
+        padding: 10px;
+      }
+
       .story-title {
         margin: 0 0 12px;
         color: #37545a;
@@ -352,6 +367,11 @@ function render(): void {
         gap: 10px;
       }
 
+      .child-reader .reader-controls {
+        grid-template-columns: minmax(82px, 1fr) auto minmax(82px, 1fr);
+        gap: 12px;
+      }
+
       .reader-controls button {
         border: 2px solid #9f651e;
         border-radius: 16px;
@@ -365,10 +385,26 @@ function render(): void {
         padding: 10px 12px;
       }
 
+      .child-reader .reader-controls button {
+        border-radius: 22px;
+        box-shadow: 0 5px 0 #ffd9a6;
+        font-size: var(--read-confirm-size);
+        min-height: 72px;
+        padding: 12px 10px;
+      }
+
+      .reader-button-arrow {
+        display: block;
+        font-size: 28px;
+        line-height: 1;
+        margin-bottom: 3px;
+      }
+
       .reader-controls button:disabled {
         color: #7b8991;
         cursor: default;
         opacity: 0.65;
+        box-shadow: none;
       }
 
       .story-action:disabled,
@@ -383,6 +419,14 @@ function render(): void {
         font-size: 13px;
         font-weight: 700;
         white-space: nowrap;
+      }
+
+      .child-reader .page-count {
+        align-self: stretch;
+        border-radius: 999px;
+        display: grid;
+        min-width: 58px;
+        place-items: center;
       }
 
       .premium-panel {
@@ -555,9 +599,11 @@ function render(): void {
         aria-describedby="reader-page-text reader-page-count"
         aria-live="polite"
       >
-        <h2 class="story-title" id="reader-title">${escapeHtml(view.selectedStory?.title ?? t("emptyStoryTitle"))}</h2>
-        <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
-        <p class="page-text" id="reader-page-text">${escapeHtml(view.currentPage?.text ?? t("emptyStoryText"))}</p>
+        <div class="reader-swipe-area" ${view.isChildMode ? 'data-swipe-reader="true"' : ""}>
+          <h2 class="story-title" id="reader-title">${escapeHtml(view.selectedStory?.title ?? t("emptyStoryTitle"))}</h2>
+          <div class="page-emoji" aria-hidden="true">${escapeHtml(view.currentPage?.emoji ?? "📘")}</div>
+          <p class="page-text" id="reader-page-text">${escapeHtml(view.currentPage?.text ?? t("emptyStoryText"))}</p>
+        </div>
         ${
           view.currentPage === null
             ? ""
@@ -586,7 +632,7 @@ function render(): void {
             aria-label="${tAttr("previousPageLabel")}"
             ${view.canGoPrevious ? "" : "disabled"}
           >
-            ${t("previousPage")}
+            ${renderReaderButtonLabel("previous", view.isChildMode)}
           </button>
           <span class="page-count" id="reader-page-count" role="status">${view.pageLabel}</span>
           <button
@@ -595,7 +641,7 @@ function render(): void {
             aria-label="${tAttr("nextPageLabel")}"
             ${view.canGoNext ? "" : "disabled"}
           >
-            ${t("nextPage")}
+            ${renderReaderButtonLabel("next", view.isChildMode)}
           </button>
         </div>
         <p class="sr-only">${t("readerKeyboardHelp")}</p>
@@ -825,6 +871,72 @@ function render(): void {
   app.querySelector<HTMLButtonElement>('[data-action="mark-read"]')?.addEventListener("click", () => {
     dispatch({ type: "mark-current-page-read" });
   });
+
+  setupReaderSwipe();
+}
+
+function renderReaderButtonLabel(direction: "previous" | "next", isChildMode: boolean): string {
+  const label = direction === "previous" ? t("previousPage") : t("nextPage");
+  if (!isChildMode) {
+    return label;
+  }
+
+  const arrow = direction === "previous" ? "←" : "→";
+  return `<span class="reader-button-arrow" aria-hidden="true">${arrow}</span>${label}`;
+}
+
+function setupReaderSwipe(): void {
+  const swipeArea = app?.querySelector<HTMLElement>("[data-swipe-reader]");
+  if (swipeArea === null || swipeArea === undefined) {
+    return;
+  }
+
+  let startX = 0;
+  let startY = 0;
+  let pointerId: number | null = null;
+
+  swipeArea.addEventListener("pointerdown", (event) => {
+    if (isInteractiveTarget(event.target)) {
+      return;
+    }
+
+    startX = event.clientX;
+    startY = event.clientY;
+    pointerId = event.pointerId;
+    swipeArea.setPointerCapture(event.pointerId);
+  });
+
+  swipeArea.addEventListener("pointerup", (event) => {
+    if (pointerId !== event.pointerId) {
+      return;
+    }
+
+    const deltaX = event.clientX - startX;
+    const deltaY = event.clientY - startY;
+    pointerId = null;
+
+    if (Math.abs(deltaX) < 48 || Math.abs(deltaY) > 72) {
+      return;
+    }
+
+    const view = createReaderView(appState);
+    if (deltaX > 0 && view.canGoPrevious) {
+      dispatch({ type: "previous-page" });
+      return;
+    }
+
+    if (deltaX < 0 && view.canGoNext) {
+      dispatch({ type: "next-page" });
+    }
+  });
+
+  swipeArea.addEventListener("pointercancel", () => {
+    pointerId = null;
+  });
+}
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.closest("button, input, textarea, select, a") !== null;
 }
 
 function renderStoryRow(story: SocialStory, index: number, view: ReaderView): string {
